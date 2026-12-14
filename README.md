@@ -68,7 +68,7 @@
 
 | LOGO | 类型 | 赞助商名称 | 说明 | 网站 |
 | --- | --- | --- | --- | --- |
-| <img src="assets/metaso.jpg" alt="秘塔科技 MiniMax H3" width="160"> | 企业 | 秘塔科技 · MiniMax H3 | 高性价比 MiniMax H3 视频生成 API：**768P 低至 0.01 元/秒，1080P 低至 0.016 元/秒**；直出 30 秒视频 · API 兼容 OpenAI 协议与 ComfyUI · 8000 张 GPU 支撑，比本地部署更便宜。🎁 通过[老李 skill 专属链接注册](https://metaso.cn/minimax-h3/?s=laoli)可领赠送额度与专属优惠 | [metaso.cn](https://metaso.cn/minimax-h3/?s=laoli) |
+| <img src="assets/metaso.jpg" alt="秘塔科技 MiniMax H3" width="160"> | 企业 | 秘塔科技 | 视频生成 API｜【MiniMax H3】视频生成 1 分钱一秒，我们准备了 8000 张 GPU 支撑服务：768P 低至 0.01 元/秒，1080P 低至 0.016 元/秒。支持直出 30 秒视频、API 兼容 OpenAI 协议、ComfyUI，比本地部署还便宜。【HappyWan】限时折扣：5.8 折！🎁 通过[专属链接注册](https://metaso.cn/minimax-h3/?s=laoli)，即可享受赠送额度及专属优惠 | [metaso.cn](https://metaso.cn/minimax-h3/?s=laoli) |
 | <img src="assets/omniboard.jpg" alt="OmniBoard" width="160"> | 企业 | OmniBoard | 字字动画推出专业漫剧创作工具，从剧本到发行变现全渠道一站式，年卡 Seedance 2.5 低至 0.19/秒 | [omniboard.tv/register?ref=GITHUBADD7DZ](https://omniboard.tv/register?ref=GITHUBADD7DZ) |
 | <img src="assets/himadrama.png" alt="浮瑞万相AI" width="160"> | 企业 | 浮瑞万相AI | 浮瑞万相AI旗下喜马抓马 AI 视听全链路综合服务平台，HimaStudio 多模态 AI 视听创作平台及线上 OPC 社区 · 深度适配漫剧老李 Skill | [himadrama.com](https://www.himadrama.com) |
 | <img src="assets/dianzhong.png" alt="点众" width="160"> | 企业 | 点众 | 开放全 IP 库，超创与公司自制权限相同，可看到典藏版、爆款剧、精品剧的 IP | [点众开放 IP 库](https://vcnti1p0lovd.feishu.cn/wiki/W3zvwKqzJiVRDqkvooEckIZgnFh) |
