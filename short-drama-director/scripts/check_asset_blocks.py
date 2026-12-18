@@ -293,6 +293,28 @@ def main():
         state = "FAIL" if block_errors else "PASS"
         print(f"[{'x' if block_errors else '+'}] 图{number:<3} {kind:<5} {state}  {title[:40]}")
 
+    # ★A9 跨块引用必须落地（2026-12-02 立 · 用户实测退回）：
+    #   病根：旧版 A8 只查「引用位写没写」（`@场景母版` 有没有预留），**不查被引用者存不存在**。
+    #   实测事故：6 个场景的 C++ 块全写「严格继承 @场景母版」，但**母版那张图的提示词从未产出**，
+    #   用户拿着稿子去出图，第一步就无图可垫——机检却全绿。
+    #   判据：正文 `@图N` 引用的图号必须在本册有对应块；`@场景母版`/`@关键道具图` 这类文案引用
+    #   必须能找到标题含该词的块。找不到即 FAIL。
+    _defined = {n for n, _t, _b in blocks}
+    _titles_all = " ".join(_t for _n, _t, _b in blocks)
+    _refs = set(re.findall(r"@图\s*(\d+)", text))
+    _dangling = sorted(r for r in _refs if r not in _defined)
+    if _dangling:
+        errors.append(
+            "A9 跨块引用悬空：" + "、".join("@" + "图" + d for d in _dangling) +
+            " 被正文引用，但本册没有对应资产块。被引用者须同册定义（或明写「另册：{文件名}」），"
+            "否则出图时无图可垫。")
+    for _kw in ("@场景母版", "@关键道具图"):
+        _bare = _kw.lstrip("@")
+        if _kw in text and _bare not in _titles_all:
+            errors.append(
+                f"A9 跨块引用悬空：正文出现「{_kw}」，但本册没有任何标题含「{_bare}」的资产块——"
+                f"被引用的{_bare}必须同册出提示词（或改写为具体 @图N 引用已存在的块），否则该引用无图可依。")
+
     if len(blocks) < min_blocks:
         warns.append(f"A8 资产块仅 {len(blocks)} 个，少于预期 {min_blocks} 个——若本册是单场景/单角色分册可忽略；若是全集资产册，核对是否有漏出的资产")
 

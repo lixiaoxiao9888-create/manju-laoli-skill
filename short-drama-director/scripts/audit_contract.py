@@ -132,6 +132,36 @@ def _asset_elsewhere(text):
     return bool(ASSET_ELSEWHERE_RE.search(text or ""))
 
 
+# ★补丁（2026-12-13 · 资产另册「声明可解析」）：只认「写了 资产另册：」就免核 CT2，
+#   等于给 CT2 开一张**空白豁免条**。实测：第02~09 集把声明写成「第02集_淑景园/P2_….md」
+#   （相对项目根），而解析基准是**本稿所在目录**——拼出的路径永远不存在，
+#   但文字上"声明过了"→ CT2 被豁免、契约照样 PASS，直到 P4.5 建看板才发现
+#   ④资产总表 / ⑤出图提示词 两栏整块空白（build_board_lite.py 只给 WARN，不拦）。
+#   本补丁把「声明了但解析不到」升级为 FAIL：豁免必须落在真文件上。
+SIDECAR_DECL_RE = re.compile(r"资产另册\s*[:：]\s*([^\s|，,（()）)」]+?\.md)")
+
+
+def _sidecar_relpath(text):
+    m = SIDECAR_DECL_RE.search(text or "")
+    return m.group(1).strip() if m else ""
+
+
+def _sidecar_unresolvable(text, base_dir):
+    """返回 (声明路径, 原因)；可解析则返回 (rel, "")。"""
+    rel = _sidecar_relpath(text)
+    if not rel:
+        return "", ""
+    if os.path.isabs(rel):
+        return rel, "禁止绝对路径"
+    base_real = os.path.realpath(base_dir)
+    cand_real = os.path.realpath(os.path.join(base_real, rel))
+    if os.path.commonpath([base_real, cand_real]) != base_real:
+        return rel, "禁止跳出本稿目录"
+    if not os.path.isfile(cand_real):
+        return rel, "文件不存在"
+    return rel, ""
+
+
 def _audit_p0a_locks(text, mode="full", base_dir=None):
     """CT1-P0A 实现（2026-11-25 补 · 原为仅声明无实现的幽灵项）。
 
@@ -421,6 +451,19 @@ def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=Non
         issues = [item for item in issues if item.startswith(prefixes)]
         warns = [item for item in warns if item.startswith(prefixes)]
         passed = [item for item in passed if item.startswith(prefixes)]
+
+        # ★补丁（2026-12-13）：豁免必须落在**真文件**上。声明了「资产另册：」却按本稿目录解析不到
+        #   → CT2 豁免是虚的、看板 ④⑤ 会整块空白，直接判 FAIL。
+        #   放在 prefix 过滤**之后**，否则这条不带 CT* 前缀的 FAIL 会被自身过滤掉。
+        if base_dir:
+            _rel, _why = _sidecar_unresolvable(text, base_dir)
+            if _why:
+                issues.append(
+                    "CT2-BOOK 声明了「资产另册：%s」但解析失败（%s）——按本稿目录解析不到就等于"
+                    "「根本没交资产」，CT2 豁免作废。修法：「资产另册：」只写**与本稿同目录的裸文件名**"
+                    "（如 `P2_出图提示词与素材接线单.md`），不要带集目录/项目目录前缀；"
+                    "解析基准 = 本稿所在目录，且不得跳出该目录（与 build_board_lite.py 同款规则）"
+                    % (_rel, _why))
     return issues, warns, passed
 
 

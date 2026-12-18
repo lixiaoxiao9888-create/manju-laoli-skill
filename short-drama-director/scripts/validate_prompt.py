@@ -46,6 +46,8 @@
   C9 平台高危词  血腥/断肢/裸露/自伤/违法等高危词 → 拦截，走 platform-safety 替代表
   C10 单镜过长   单镜 >6s 告警（talking head 风险）
   C11 接续状态残留  【接续状态】栏已于 2026-10-09 废止——正文出现该栏即 FAIL（语义反转：原"必带"作废）
+  C11c 末镜定格句位置  段末镜的定格词写在【台词】之前 → WARN（2026-12-02 立：模型按行末指令执行，
+      台词在后会覆盖定格，实测出现「嘴还在动、画面冻住」或干脆不定格；改法见 model-adapters §5 末镜模板）
   C12 否定式/规则词  正文出现"没有X/不要X"硬删除或"末态继承/拼接节点/换机位"等工作流规则名词 → 告警；
       转场术语（J-cut/L-cut/Whip Pan/Match Cut/Sound Bridge/视线匹配/抽帧）裸写进投喂稿 → 告警
       （2026-10-13 体检修复 A1：术语只在分镜层标注，投喂稿转译成「画面怎么接」；
@@ -412,6 +414,68 @@ PURE_AMBIENT_SEG_MAX = 10 # 全段无台词（纯氛围段）时长上限（s）
 # 角色名以「无」开头（如「无名剑客」）属**有台词**，不得被误判。
 NO_LINE_RE = re.compile(r"台词：\s*无(?![\u4e00-\u9fffA-Za-z0-9])")
 DIALOGUE_RE = re.compile(r"台词：\s*(?!无(?![\u4e00-\u9fffA-Za-z0-9]))")
+
+# ---- 内联台词拍（2026-12-13 V9 · 台词从「行尾字段」改为「时间轴上的一拍」）----
+# 病根（用户实测）：「风幕合拢和对白不同步…`台词：【】` 这种格式段在实际效果都是白对白和
+#   场景动作分离」。把台词写成行尾字段＝把「动作」和「台词」排成前后两块，模型按行序读，
+#   必然先把动作走完再开口；镜越短越崩（3s 镜最典型）。
+# 新语法：`{角色（语气）："台词"}` 内联在它发生的那一拍里，物理上卡在两拍动作之间。
+# 兼容策略：validate_prompt 在**读入后立刻折回旧逻辑形态**（行尾 `台词：【…】`），
+#   使全部既有判据（C11c/C14/C16/C25/C32 等 40+ 项）零改动复用——
+#   判据只依赖语义，不依赖语法位置。行数不变，定格句保持在台词之后（C11c 语义不变）。
+DLG_BEAT_RE = re.compile(
+    r'\{\s*([^{}（(：:]{1,24}?)\s*(?:[（(]([^）)]{0,60})[）)])?\s*[：:]\s*'
+    r'["“]([^"”]{1,240})["”]\s*\}')
+_FREEZE_TAIL_RE = re.compile(r'(?:末|最后)\s*(?:\d+(?:\.\d+)?|一)\s*秒\s*(?:硬)?定格')
+# ★V9 保护：`{}` 若落在 `声音：` 段内，属 C14③ 红线（`{}` 是锁口型通道，画外声禁用）——
+#   这些行**不折返**，把 `{}` 原样留给 C14③ 去拦，否则折返会把违规洗白。
+#   ⚠️ 只在「声音段内有 `{}`」时不折返；画内拍在画面段（`声音：` 之前）时照常折返，
+#   这样 OS/VO 误写进台词字段的情形仍会被 C14② 拦住（折返后＝行尾台词字段）。
+
+
+def _has_beat_in_sound_seg(core):
+    i = core.find('声音：')
+    if i < 0:
+        return False
+    return '{' in core[i:]
+
+
+def normalize_dialogue_beats(text):
+    """把内联台词拍折回旧逻辑形态，供既有判据统一消费。幂等：已是旧格式的行原样返回。"""
+    if '{' not in text:
+        return text
+    out = []
+    for raw in text.splitlines(True):
+        eol = ''
+        core = raw
+        if core.endswith('\r\n'):
+            core, eol = core[:-2], '\r\n'
+        elif core.endswith('\n'):
+            core, eol = core[:-1], '\n'
+        if '台词：' in core or '{' not in core or _has_beat_in_sound_seg(core):
+            out.append(core + eol)
+            continue
+        toks = list(DLG_BEAT_RE.finditer(core))
+        if not toks:
+            out.append(core + eol)
+            continue
+        body = DLG_BEAT_RE.sub('', core).rstrip()
+        parts = []
+        for m in toks:
+            role = m.group(1).strip()
+            tone = (m.group(2) or '').strip()
+            say = m.group(3).strip()
+            parts.append('【%s%s："%s"】' % (role, ('（%s）' % tone) if tone else '', say))
+        blk = '台词：' + ''.join(parts)
+        fm = _FREEZE_TAIL_RE.search(body)
+        if fm:
+            core2 = body[:fm.start()].rstrip() + blk + '；' + body[fm.start():]
+        else:
+            if body and body[-1] not in '。；！？':
+                body += '。'
+            core2 = body + blk
+        out.append(core2 + eol)
+    return ''.join(out)
 
 # ---- 融合规则补载体组（2026-10-10 并入）----
 # 病因（本次诊断结论）：外部包融合进来的 11 条规则此前**只存在于散文细则**，无任何执行载体——
@@ -3278,6 +3342,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     #     注意：段缝末镜的**存在性**只在「非末段」才要求（末段即全片结尾，本身不需给下一段作依据），
     #     但为避免误伤"最后一组也是投喂单元"的写法，统一按逐段要求，末段亦查（与旧行为对齐）。
     _c11b_miss = []
+    _c11c_pos = []
     # ★审计补丁P1：段末定格是**跨段**判据（要知谁接谁）。--by-segment 逐段跑时每段都是独立单元，
     #   无从判断"末段"，旧行为会对每个单元都报「缺定格」（实测 4 段稿连报 2 条假告警）。
     #   故逐段模式下整段跳过，改由 --whole 整份校验时判。
@@ -3285,6 +3350,18 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         if not _shots:
             continue
         _last = _shots[-1][1]
+        # ★C11c 定格句位置（2026-12-02 立 · 实测位置效应）：末镜定格指令必须写在【台词】之后、
+        #   作为该镜行最后一条指令。原因：模型对**行末**指令权重最高，台词在后会被当"最后要执行的
+        #   动作"，实测出现「嘴还在动、画面冻住」甚至**干脆不定格**（模型优先级＝先念完台词）。
+        #   判据：末镜行内定格类词的最早出现位置 < 「台词：」位置 → 报 WARN。无台词镜不报。
+        #   判据只认**明确的末秒定格指令**（`末N秒定格`/`末一 秒定格`），不用 TAIL_FREEZE_WORDS 词表——
+        #   词表含「定住/凝住/顿住」，会被「目光定住」「缓推到门缝前定格」这类表演/运镜描述误伤
+        #   （2026-12-02 实测：EP003 段18「定住」、段23「…前定格」均非定格指令却命中）。
+        _fm = re.search(r'末\s*(?:\d+|一)\s*秒\s*(?:硬)?定格', _last)
+        if _fm:
+            _pd = _last.find('台词：')
+            if _pd >= 0 and _fm.start() < _pd:
+                _c11c_pos.append(_n)
         if len(seg_zw) > 1 and _n == seg_zw[-1][0]:
             continue  # ★：多段稿的末段之后没有下一段，不需给下段作依据（单段稿仍查，与自测口径一致）
         if (TAIL_FREEZE_WORDS and not any(w in _last for w in TAIL_FREEZE_WORDS)
@@ -3307,6 +3384,12 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                      "产出可截帧的定格尾帧供下一段作画面依据；"
                      "空镜结尾豁免；**D锁②换机位硬切亦豁免**——该段末镜改写「接口余量 0.5 秒：保留未收死的运动」，"
                      "法定不写末 1 秒定格（segment-splicing.md §四·甲）")
+    if _c11c_pos:
+        warns.append(f"C11c 末镜定格句位置错：{_c11c_pos} 的定格词写在【台词】之前——"
+                     "模型对**行末**指令权重最高，定格在前、台词在后 = 告诉模型「先说完台词再定格」，"
+                     "实测会出现「嘴还在动、画面冻住」甚至干脆不定格。"
+                     "改法：把定格句移到台词之后作为镜行最后一条指令，并补"
+                     "「此后至本镜结束无台词、无人物开口，仅余环境音」（权威：model-adapters §5 末镜模板）")
     # C17c 背景锚点锁缺失——站位连续性的命脉是「人物相对背景不动」，不是画面坐标
     # ⚠️2026-10-14 修复（代码体检）：旧实现 `re.search` 只取**全文第一个**【站位声明】——
     #   段2 起的站位块背景锚点**全部漏检**。改为遍历 seg_zw 的**每段**站位块。
@@ -5438,7 +5521,7 @@ def _warn_code(w):
 #   修法：逐段跑完后再**整份跑一次，只取跨段码**。既不把时长/镜数累计放回主判据，
 #   又让跨段铁律真正通电。这是「按段切分」与「整份语义」两种粒度的正确分工：
 #   **段内判据按段跑，段间判据按全篇跑，两者在出口处合并。**
-_CROSS_SEG_CODES = ("C11b", "C17d", "C17e", "C18m", "C26f")
+_CROSS_SEG_CODES = ("C11b", "C11c", "C17d", "C17e", "C18m", "C26f")
 
 
 def cross_segment_alerts(text, model, mode, combat, c23,
@@ -5916,6 +5999,8 @@ def main():
         # utf-8-sig：容忍 Windows 记事本/PowerShell 写出的带 BOM 文件（否则首行字段名（如 subject_definitions: / 【画幅风格】）识别失败）
         with open(files[0], encoding="utf-8-sig") as source:
             text = source.read()
+        # ★2026-12-13 V9：内联台词拍 → 折回旧逻辑形态，既有判据零改动复用
+        text = normalize_dialogue_beats(text)
     except UnicodeDecodeError:
         print(f"[-] 文件非 UTF-8 文本：{files[0]}"); sys.exit(2)
     except OSError as e:

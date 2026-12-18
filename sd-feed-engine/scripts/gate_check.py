@@ -19,6 +19,11 @@ gate_check.py · 投喂层闸门校验器（P14 判据级去重版）
     闸门0  【】配对闭合 + 镜号连续性（C7 只管七段缺栏、C11 只管接续状态残留，**都不管这两项**）
     闸门1  节奏档位     长段只有 1~2 镜（C1b 管段长区间、C2 管镜数下限，均不等价）
     闸门2  台词时长     字数÷语速+停顿 vs 镜长（语速档解算，C16 系只管语气位有无/质量）
+                        ★2026-12-02：**末镜（声明了定格、已扣 1 秒）超预算 → FAIL**（必崩项：
+                        模型先念完台词就放弃定格，截不出尾帧）；非末镜仍为 WARN。
+    闸门2b 段级装载率   Σ每镜 max(台词最短可行, 动作 2.5s) vs (段长 − 1)（2026-12-02 立：
+                        逐镜判只发现"单镜超"，发现不了"整段排满、没有动作时间"。超 100% =
+                        该段内容量本身超容量，须重划边界/增加段数，不得靠逐镜硬压）
     闸门3  段级字数     单段 2.0 ≤2900/3000、2.5 ≤3600/4000（C4 是**篇级** 6000 字符兜底）
     闸门4  交接话术     「以下是/希望对你有帮助」类 AI 对话残余 + 代码框内外参数位置
     闸门5  图片上限     单段引用图号数按模型分档（2.5→30 / 2.0→9）
@@ -143,13 +148,31 @@ def parse_shots(body):
     return shots
 
 
+# 内联台词拍（2026-12-13 V9）：
+#   `{角色（语气）："台词"}` —— 台词写在时间轴上它发生的那一拍里，不再挂行尾。
+#   缘起：用户实测「风幕合拢和对白不同步…`台词：【】` 这种格式段在实际效果都是
+#   白对白和场景动作分离」。行尾字段＝把动作与台词排成前后两块，模型按行序读，必然先动作后对白。
+DLG_BEAT_RE = re.compile(
+    r'\{\s*([^{}（(：:]{1,24}?)\s*(?:[（(]([^）)]{0,60})[）)])?\s*[：:]\s*'
+    r'["“]([^"”]{1,240})["”]\s*\}')
+
+
 def parse_lines(body):
-    """解析台词，返回 [(角色, 语气, 台词, 全行)]"""
+    """解析台词，返回 [(角色, 语气, 台词, 全行)]
+
+    两种语法并存（2026-12-13 起）：
+      ① 内联台词拍（现行·唯一推荐）：`{角色（语气）："台词"}` 写在时间轴上它发生的那一拍里
+      ② 行尾台词字段（旧格式·兼容保留，待废弃）：`台词：【角色（语气）："台词"】`
+    两者不会重复计数——同一句只会有一种写法。
+    """
     out = []
-    # 修正：引号定界改非贪婪 `(.*?)"】` —— 台词内嵌引号（如「先认一句"我做得够好了"」）
+    # 旧格式：引号定界用非贪婪 `(.*?)"】` —— 台词内嵌引号（如「先认一句"我做得够好了"」）
     # 会把旧的 `[^"]*` 截断或整句漏检（静默失检）。新式以「"】」为唯一收尾锚点。
     pattern = r'【([^【】（(:：\n]+?)(?:[（(]([^）)\n]*)[）)])?\s*[:：]\s*["“](.*?)["”]\s*】'
     for m in re.finditer(pattern, body):
+        out.append((m.group(1).strip(), (m.group(2) or '').strip(), m.group(3), m.group(0)))
+    # 新格式：内联台词拍
+    for m in DLG_BEAT_RE.finditer(body):
         out.append((m.group(1).strip(), (m.group(2) or '').strip(), m.group(3), m.group(0)))
     return out
 
@@ -339,6 +362,11 @@ def main():
             fails.append(f'闸门0 段{ui}：【/】数量不等（{body.count("【")} vs {body.count("】")}）')
         for m in re.finditer(r'台词：【[^】\n]*\n', body):
             fails.append(f'闸门0 段{ui}：台词行未见 】 收尾 → {m.group(0)[:40]}')
+        # 内联台词拍 `{角色（语气）："台词"}` 同样必须闭合（2026-12-13 V9）
+        if body.count('{') != body.count('}'):
+            fails.append(f'闸门0 段{ui}：内联台词拍 {{/}} 数量不等（{body.count("{")} vs {body.count("}")}）')
+        for m in re.finditer(r'\{\s*[^{}\n]{1,24}?[（(][^）)\n]*[）)]\s*[：:]\s*["“][^"”\n]*\n', body):
+            fails.append(f'闸门0 段{ui}：内联台词拍未见 }} 收尾 → {m.group(0)[:40]}')
         nums = [int(x) for x in GC_SHOT_NO_RE.findall(body)]
         if nums:
             if (nums != list(range(nums[0], nums[0] + len(nums))) or nums[0] < 1
@@ -377,11 +405,42 @@ def main():
                 reserve = 1.0 if freeze.group(1) == '一' else float(freeze.group(1))
             budget = max(0.0, e - s - reserve)
             if need_fast > budget + a.tol:
-                warns.append(f'闸门2 段{ui} 镜头{no}：{len(dialogue)} 句累计最快需 '
-                             f'{need_fast:.1f}s，可用仅 {budget}s → 真念不完')
+                # ★2026-12-02：末镜（已声明定格、reserve>0）超预算 = 必崩项 → FAIL。
+                #   实测：模型优先级＝先念完台词 > 执行定格；台词塞满末镜 → 干脆不定格，
+                #   截不出干净尾帧，下一段无从承接（segment-splicing.md §二「末镜台词静默预算」）。
+                #   非末镜保持 WARN（可快念，属节奏问题非结构问题）。
+                _msg = (f'闸门2 段{ui} 镜头{no}：{len(dialogue)} 句累计最快需 '
+                        f'{need_fast:.1f}s，可用仅 {budget}s → 真念不完')
+                if index == len(shots) - 1 and reserve > 0:
+                    fails.append(_msg + '｜**末镜定格期被台词占用**（P4 必崩项）：'
+                                 '模型会先念完台词而放弃定格，截不出可承接的尾帧。改法：'
+                                 '① 台词前移到更早的镜 ② 加长末镜（+1s 买回 6 字）'
+                                 '③ 末镜改无台词镜（纯收束+定格，最稳）')
+                else:
+                    warns.append(_msg)
             elif mid > budget + a.tol:
                 infos.append(f'闸门2 段{ui} 镜头{no}：累计最快 {need_fast:.1f}s，'
                              f'标准档需 {mid:.1f}s，可用 {budget}s → 需快念（非缺陷）')
+
+        # 闸门2b 段级装载率（2026-12-02 立 · 补「整段装不下」的汇总信号）
+        #   逐镜判只能发现「单个镜超」，发现不了「每镜都勉强、整段排满 → 演员没有动作时间」。
+        #   装载率 = Σ每镜台词最快时长 ÷ (段长 − 1)；末镜定格 1s 为不可用时间。
+        #   超 100% 说明该段内容量本身就超容量，须按死区处置（master-handbook §〇.D.⑦
+        #   或 dialogue-speed-check.md §八）重划边界/增加段数，不得靠逐镜硬压。
+        _sum_need = 0.0
+        for (_no, _s, _e, _st) in shots:
+            _shot_need = 0.0
+            for (_sp, _tn, _ln, _x) in (parse_lines(_st) or []):
+                _shot_need += speech_seconds(_ln, _tn)[0]
+            # 每镜不得低于动作底线：有台词镜 2.5s（起势+落定，与 dialogue-speed-check §八 同口径）、无台词镜 1.0s。
+            # 台词与动作并行，故取 max 而非相加；但段长是硬约束，累加后才知装不装得下。
+            _sum_need += max(_shot_need, 2.5 if _shot_need > 0 else 1.0)
+        _cap = max(0.0, dur - 1.0)
+        if _cap > 0 and _sum_need > _cap + a.tol:
+            warns.append(f'闸门2b 段{ui}：段级装载率 {_sum_need/_cap*100:.0f}%'
+                         f'（Σ台词最快需 {_sum_need:.1f}s ÷ 可用 {_cap:.0f}s）——整段装不下，'
+                         f'即使逐镜不超也会挤压动作时间。处置：重划段边界或增加段数'
+                         f'（master-handbook §〇.D.⑦ 死区处置 / dialogue-speed-check.md §八）')
 
         # 闸门3 字数（★ 2026-10-13：按模型分档 —— 2.5 可吃更长提示词）
         w_soft, w_hard = (3600, 4000) if a.model == '2.5' else (2900, 3000)
