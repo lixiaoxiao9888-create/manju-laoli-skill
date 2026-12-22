@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""sd-feed-engine V8.2.0-SLIM 结构化投喂包导出器（支持 JSON 与 CSV 批量导出）
+"""sd-feed-engine V9.0.0 结构化投喂包导出器（支持 JSON 与 CSV 批量导出）
 
 用法:
     python sd-feed-engine/scripts/export_feed_bundle.py <投喂稿.md> [-o feed_bundle.json] [--csv feed_shots.csv]
@@ -20,11 +20,16 @@ def parse_feed_md(text):
         s = raw.strip()
         if not s:
             continue
-        m_seg = re.match(r"^#{1,3}\s*第\s*(\d+)\s*段|^【第\s*(\d+)\s*段", s)
+        # 2026-12-22 修：兼容真实主档/投喂稿的段标题写法——
+        #   `### 段1（00:00-00:30 · …）` / `### 段1/3（0–30s）` / `## 段1` / `## 第1段（22s）` / `【第1段`
+        #   （旧正则只认 `## 第1段` 与 `【第1段`，对真实稿恒导出 0 段）
+        m_seg = re.match(
+            r"^(?:#{1,4}\s*)?(?:第\s*(\d+)\s*段|段\s*(\d+)(?:\s*[/／]\s*\d+)?(?=\s*[（(\s·]|$))|^【第\s*(\d+)\s*段",
+            s)
         if m_seg:
             if cur:
                 segments.append(cur)
-            seg_id = int(m_seg.group(1) or m_seg.group(2))
+            seg_id = int(m_seg.group(1) or m_seg.group(2) or m_seg.group(3))
             figs = []
             cur = {"segment": seg_id, "header": s, "fields": {}, "shots": [], "refs": figs}
             continue
@@ -37,7 +42,8 @@ def parse_feed_md(text):
         if m_field:
             cur["fields"][m_field.group(1).strip()] = m_field.group(2).strip()
             continue
-        m_shot = re.match(r"^(?:镜\s*\d+|Shot\s*\d+|\d+[-~]\d+s|\[\d+[-~]\d+s\]|\d{2}:\d{2}-\d{2}:\d{2})(.*)$", s, re.I)
+        # 兼容小数秒时码（2.5/2.6 节奏：00:03.0-00:06.5）
+        m_shot = re.match(r"^(?:镜\s*\d+|Shot\s*\d+|\d+[-~]\d+s|\[\d+[-~]\d+s\]|\d{2}:\d{2}(?:\.\d+)?-\d{2}:\d{2}(?:\.\d+)?)(.*)$", s, re.I)
         if m_shot:
             cur["shots"].append(s)
     if cur:
@@ -73,6 +79,18 @@ def self_test():
     res = parse_feed_md(sample)
     assert res["segment_count"] == 1
     assert len(res["segments"][0]["shots"]) == 2
+    # 2026-12-22 回归：真实主档段标题写法（### 段1（…）/ ### 段1/2（…））必须能切段
+    _real = (
+        "### 段1/2（0–30s）\n```text\n【画幅风格】16:9 横屏\n"
+        "00:00-00:03.0 [镜头1] 中景。甲开口。声音：风。台词：@甲（低沉）：“走。”\n"
+        "00:03.0-00:06.5 [镜头2] 近景。甲抬眼。声音：风。台词：无。\n```\n"
+        "### 段2（00:30-01:00 · 对白 · 3镜）\n```text\n【画幅风格】16:9 横屏\n"
+        "00:00-00:04 [镜头1] 近景。乙抬眼。声音：风。台词：无。\n```\n"
+    )
+    _r2 = parse_feed_md(_real)
+    assert _r2["segment_count"] == 2, f"真实段标题应切出 2 段，实得 {_r2['segment_count']}"
+    assert len(_r2["segments"][0]["shots"]) == 2, f"小数秒时码镜行应计入，实得 {len(_r2['segments'][0]['shots'])}"
+    assert len(_r2["segments"][1]["shots"]) == 1
     assert "图1" in res["segments"][0]["refs"] and "图3" in res["segments"][0]["refs"]
     with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tf:
         cp = tf.name
@@ -87,7 +105,7 @@ def self_test():
 def main():
     if "--self-test" in sys.argv:
         return self_test()
-    p = argparse.ArgumentParser(description="sd-feed-engine V8.2.0-SLIM 结构化投喂包导出器")
+    p = argparse.ArgumentParser(description="sd-feed-engine V9.0.0 结构化投喂包导出器")
     p.add_argument("feed_md", help="终检通过的投喂稿 .md")
     p.add_argument("-o", "--out", default=None, help="输出 JSON 文件路径")
     p.add_argument("--csv", default=None, help="输出逐镜 CSV 文件路径（适合多维表格/批处理）")

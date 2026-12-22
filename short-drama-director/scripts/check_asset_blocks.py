@@ -36,7 +36,7 @@ import os
 import re
 import sys
 
-BLOCK_RE = re.compile(r"^#{1,6}\s*\*{0,2}\s*图\s*(\d+)\s*[*]{0,2}\s*[·:：\-—]?\s*(.*)$", re.M)
+BLOCK_RE = re.compile(r"^#{1,6}\s*(?:\*{0,2}\s*图\s*(\d+)\s*\*{0,2}\s*[·:：\-—]?\s*(.*)|([^\n]*?[（(]\s*图\s*(\d+)\s*[)）][^\n]*))$", re.M)
 HEAD_RE = re.compile(r"^(#{1,6})\s", re.M)
 
 # 跨条引用：单条提示词复制出去即断
@@ -89,7 +89,7 @@ def split_blocks(text):
                 end = offsets[later]
                 break
         body = text[offsets[index]:end]
-        blocks.append((match.group(1), match.group(2).strip(), body))
+        blocks.append((match.group(1) or match.group(4), (match.group(2) if match.group(1) is not None else match.group(3)).strip(), body))
     return blocks
 
 
@@ -99,6 +99,8 @@ def classify(title, body):
     判定顺序有讲究：**道具必须先判**——道具也是四格版式，正文里同样写「全图共 4 格」，
     若先判角色会把全部道具块误当角色，报出一串「缺五官/缺声纹」的假 FAIL。
     """
+    if any(k in title for k in ("场景母版", "正常单场景", "单场景母版", "单场景图")):
+        return "场景母版"
     if "道具设定图" in body or "道具设定" in body or "道具" in title:
         return "道具"
     if "五宫格" in title or re.search(r"全图共\s*5\s*格", body):
@@ -113,7 +115,10 @@ def classify(title, body):
         return "角色"
     if re.search(r"四格|4\s*格", body) and re.search(r"视图|材质|尺寸参照|设定", body):
         return "道具"
-    if "母版" in title or "无人空镜" in body:
+    if "融合图" in title or "等轴测彩棋" in body or "彩棋单图" in body or "实景45°等轴测" in body:
+        return "场景融合图"
+    if (any(k in title for k in ("母版", "单场景", "正常场景", "场景"))
+            or any(k in body for k in ("无人空镜", "单场景图", "正常单场景", "完整实拍空镜", "无人实拍", "场景母版"))):
         return "场景母版"
     return "未知"
 
@@ -132,6 +137,16 @@ def check_block(number, title, body, kind):
     if _is_char_8grid:
         if not re.search(r"3\s*[:：]\s*2", body):
             errors.append(f"A2 {tag} 角色八格拼版未写明「3:2」横版比例")
+    elif kind == "场景母版":
+        if not re.search(r"(?:16|21)\s*[:：]\s*9", body):
+            errors.append(f"A2 {tag} 场景母版未写明「16:9」或「21:9」比例（室内横屏大空间优先 21:9；室外大场景/竖屏一律用 16:9）")
+        if re.search(r"21\s*[:：]\s*9", body) and re.search(r"室外|户外|悬崖|广场|战场|山谷|山道|街道|天际|云海|荒漠|森林", title + body):
+            errors.append(f"A2-OUTDOOR-219 {tag} 室外大场景母版禁用 21:9（切大远景时顶部缺失易刷出马赛克穿帮）——请改回 16:9；21:9 仅限室内空间")
+        if not re.search(r"无人物|无人|空镜|no\s+people|no\s+characters", body, re.I):
+            errors.append(f"A5 {tag} 场景母版缺「严格无人物/无人空镜」声明——易刷出路人或假人污染空间母版")
+        _scn_pos = re.split(r"negative\s+prompt|负向|强制禁止|完全无人|严格无人物", body, maxsplit=1, flags=re.I)[0]
+        if re.search(r"主角站在|人物站在|人影站在|手持|背对镜头", _scn_pos):
+            errors.append(f"A5 {tag} 场景母版正向正文混入人物站位/动作词——无人物母版严禁出现角色描写")
     elif not re.search(r"16\s*[:：]\s*9", body):
         errors.append(f"A2 {tag} 未写明「16:9」整板比例（资产板固定 16:9，不随成片画幅变）")
 
@@ -149,6 +164,12 @@ def check_block(number, title, body, kind):
             errors.append(f"A3 {tag} 五宫格缺【参考场景锁定模式】正文（关 / 仅允许摄影机移动 / 允许按子区域切换机位）")
         if not re.search(r"1\s*[~～-]\s*5", body) or "对照表" not in body:
             errors.append(f"A3 {tag} 五宫格缺标注降级条款（格内编号 1~5 + 图外对照表）")
+        if not re.search(r"同室|同一间|同一物理|EXACT SAME|交叉可定位|跨格地标互证|物理常量", body, re.I):
+            errors.append(f"A3 {tag} 五宫格缺「五格同室物理常量硬锁 / 跨格地标互证」（易导致右侧 4 格与左侧主图结构、地砖或光影不一致）")
+        # 拦截在正向描写中写“去天花板/切面鸟瞰”（负向约束里的“严禁去天花板/禁止切面”豁免）
+        pos_body = re.split(r"【(?:画面纯净要求|负向约束|强制禁止项)", body)[0]
+        if re.search(r"(?<!严禁)(?<!禁止)(?:去天花板|切面鸟瞰|齐腰剖面)", pos_body):
+            errors.append(f"A3 {tag} 五宫格正向描写含「去天花板/切面鸟瞰/齐腰剖面」——会破坏左侧主图与右侧四格同室一致性，请改为「室内无剖面实拍高角全景」")
 
     if kind == "九宫格":
         for field in SCENE_GRID_FIELDS_LEGACY:
@@ -181,6 +202,9 @@ def check_block(number, title, body, kind):
                 errors.append(f"A4 {tag} 角色负向词缺 fifth panel / extra panel（防第 5 格）")
             if not re.search(r"different face|second face|second recognizable face|第二张脸", body, re.I):
                 errors.append(f"A4 {tag} 角色负向词缺「防第二张脸」（different face / second face）")
+            _pos_body = re.split(r"negative\s+prompt|反漂移清单|禁2", body, maxsplit=1, flags=re.I)[0]
+            if re.search(r"2\s*[×xX*]\s*2|左上.*右上.*左下.*右下", _pos_body) and not re.search(r"八格|8格|3:2", title + _pos_body):
+                errors.append(f"A4-LAYOUT {tag} 16:9 角色四格纯图板必须为「横向并排（1×4）」，严禁写成 2×2 田字格压扁全身立绘")
 
     if kind == "道具":
         if "道具设定图" not in body:
@@ -191,6 +215,9 @@ def check_block(number, title, body, kind):
             errors.append(f"A6 {tag} 道具四格字段名不全，缺：{'、'.join(missing)}（须用模板原名）")
         if not re.search(r"禁止手持|不得手持|不出现手", body):
             errors.append(f"A6 {tag} 道具未禁手持（道具图必须无人、无手）")
+        _prp_pos = re.split(r"negative\s+prompt|负向|强制禁止", body, maxsplit=1, flags=re.I)[0]
+        if re.search(r"双道具|道具合板|两件兵器|两件道具|合图展示|上下分列两件", title + _prp_pos):
+            errors.append(f"A6-ONE-PROP {tag} 道具违反「一物一图」铁律（检出双道具/合板）——请拆分为独立单张道具设定图，防视频兵器互串")
 
     if kind == "未知":
         message = (f"A7 {tag} 块类型无法判定——正文含分格表述，但缺少模板标识字段"
@@ -240,6 +267,23 @@ def self_test():
     _e3, _w3 = check_block(4, "图4 · 堂屋九宫格", "全图共 9 格，随便画九张", "九宫格")
     if not _e3:
         print("FAIL self-test: 九宫格缺【场景定位】等字段应报错")
+        ok = False
+
+    _e_g5_bad, _ = check_block(
+        5, "图5 · 议事大殿五宫格",
+        "16:9 全图共 5 格 【场景定位】室内 【五宫格内容分配】模式A 【参考场景锁定模式】关 格1 去天花板遮挡 1~5 对照表",
+        "五宫格",
+    )
+    if not any("同室" in e for e in _e_g5_bad) or not any("去天花板" in e for e in _e_g5_bad):
+        print("FAIL self-test: 五宫格缺同室锁或含去天花板应双双报错", _e_g5_bad)
+        ok = False
+    _e_g5_ok, _ = check_block(
+        6, "图6 · 议事大殿五宫格",
+        "16:9 全图共 5 格 【场景定位】室内 【五格同室物理常量硬锁】EXACT SAME 同一间物理房间 【五宫格内容分配】模式A 【参考场景锁定模式】关 1~5 对照表 【负向约束】严禁去天花板",
+        "五宫格",
+    )
+    if _e_g5_ok:
+        print("FAIL self-test: 合规五宫格不应误报", _e_g5_ok)
         ok = False
 
     print("[+] check_asset_blocks self-test", "PASSED" if ok else "FAILED")
@@ -295,6 +339,15 @@ def main():
 
     if len(blocks) < min_blocks:
         warns.append(f"A8 资产块仅 {len(blocks)} 个，少于预期 {min_blocks} 个——若本册是单场景/单角色分册可忽略；若是全集资产册，核对是否有漏出的资产")
+
+    # A9-BW-STORYBOARD：扫描纯黑白线稿故事板，防正向混入色彩词导致出成彩色图
+    for _sb_i, _sb_m in enumerate(re.finditer(r"```[^\n]*\n(.*?)```", text, flags=re.S), 1):
+        _sb_txt = _sb_m.group(1)
+        if re.search(r"纯黑白线稿|黑白铅笔素描|CLEAN_GRID", _sb_txt):
+            _sb_pos = re.split(r"negative\s+prompt|负向|零色彩|无色彩", _sb_txt, maxsplit=1, flags=re.I)[0]
+            _color_hits = re.findall(r"暖金光|冷青色|血朱红|霓虹红|彩绘|彩色渲染|全彩", _sb_pos)
+            if _color_hits:
+                errors.append(f"A9-BW 故事板块#{_sb_i} 纯黑白线稿正向混入色彩渲染词（{'、'.join(sorted(set(_color_hits)))}）——纯黑白线稿严禁写色彩词")
 
     print("[i] 分类统计：" + " · ".join(f"{k}{v}" for k, v in sorted(stats.items())))
     for warning in warns:

@@ -32,7 +32,7 @@ def parse_script(path, names):
             seg = m.group(1)
             # 修正：引号改贪婪 `(.*)"` —— 分镜稿每行仅一句台词；
             # 旧的 `[^"]+` 会被台词内嵌引号（「先认一句"我做得够好了"」）截断。
-            for q in re.finditer(r'(' + name_pat + r')(（[^）]*）)?：?"(.*)"', seg):
+            for q in re.finditer(r'@?(' + name_pat + r')(（[^）]*）)?\s*[：:]?\s*["“](.*?)["”]', seg):
                 out.append((q.group(1), (q.group(2) or '').strip('（）'), q.group(3)))
         return out
     # 剧本格式：角色（提示）：台词
@@ -49,7 +49,7 @@ def parse_feed(path):
     with open(path, encoding='utf-8') as source:
         txt = source.read()
     from gate_check import parse_lines
-    return [(role, tone, line) for role, tone, line, _ in parse_lines(txt)]
+    return [(re.sub(r'^@', '', role), tone, line) for role, tone, line, _ in parse_lines(txt)]
 
 
 def ngram_cov(a, b, n=4):

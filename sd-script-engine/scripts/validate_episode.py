@@ -35,7 +35,7 @@
     E16 时长虚标(v4.9.1·全档; 凡标注【本集时长】即校验, 带不带「秒」字均可): 标注>可拆时长×1.20  FAIL
           可拆时长 = 纯台词字数÷4.5(参考语速) + 动作行数×动作拍权重 + 5s 留白；动作行字数不参与时长换算
     E17 长档降级(v3.4.2·long 档): 【本集时长】< 150 秒(长档下限)          FAIL
-    E18 对白语气供给(v3.4.3/v5.0·对接导演端 V6.9.3 C16 / model-adapters §5.2):
+    E18 对白语气供给(v3.4.3/v5.0·对接导演端 V9.0.0 C16 / model-adapters §5.2):
         E18a 神态短语含空泛情绪结果词(开心/愤怒等)                       WARN
         E18b 全篇对白行无一处语气词(极端态: 嗓音/发声方式信息整集缺失)    WARN
         E18c 神态短语含网文常态套话(眼神微冷/淡淡开口/嘴角勾起等 · v5.0)  WARN
@@ -60,6 +60,22 @@
 退出码: 0=通过(可含WARN/NOTE), 1=FAIL, 2=用法错误
 """
 import re
+
+_ACT_PFX = ("△", "▲")
+_ACT_RE = re.compile(r"^[△▲]\s*")
+
+def _is_action_line(s: str) -> bool:
+    return s.startswith(_ACT_PFX)
+
+def _is_meta_line(s: str) -> bool:
+    if not s:
+        return True
+    if s.startswith(("#", ">", "第", "【", "[", "-", "*", "|", "---", "===")):
+        return True
+    if re.match(r"^\*\*[^*]{1,18}\*\*[：:]", s):
+        return True
+    return False
+
 import sys
 
 # 剧本文本体量阈值(仅计正文: 对白行 + △动作行 + 断章卡点画面描述)
@@ -76,7 +92,7 @@ DLG_TARGET = {90: 400, 120: 540, 150: 670, 180: 800, 195: 870}   # 各目标时�
 WIN15_MAX_CHARS = 105                 # E19: 任何连续对白块净字数上限(字)，≈15秒×7.0字/s触顶
 DRY_DLG_RUN_MAX = 6                  # E24 (v4.9): 连续纯对白无 △ 动作行的最大行数上限（>6 行即告警干聊断层）
 
-# ---- 对白语气供给（v3.4.3 / v5.0 · 对接导演端 V6.9.3 C16 / model-adapters §5.2 对白三要素）----
+# ---- 对白语气供给（v3.4.3 / v5.0 · 对接导演端 V9.0.0 C16 / model-adapters §5.2 对白三要素）----
 TONE_WORDS = ("嘶哑", "沙哑", "气音", "颤声", "发颤", "哭腔", "哽咽", "破音", "气若游丝",
               "有气无力", "低语", "轻声", "柔声", "厉声", "厉喝", "嘶吼", "低吼", "怒喝",
               "咆哮", "一字一顿", "一字一句", "拖长音", "阴阳怪气", "讥诮", "嗤笑", "冷笑",
@@ -140,6 +156,20 @@ UNSHOOTABLE_NEG_ACTIONS = ("非但没跪", "非但没退", "看都没看一眼",
 E39_IGNORE_WORDS = ("意思", "东西", "时候", "事情", "地方", "情况", "理由", "办法", "玩意")
 SCENE_TRANSITION_VERBS = ("走进", "推门", "推开", "来到", "赶到", "冲进", "转身", "片刻后", "次日", "当晚", "随后", "离开")
 
+# ---- 广电 12.1 专项治理三门禁（E41~E43 · 国内精品/海外双轨）----
+E41_HOMOGENEOUS_TITLE_WORDS = (
+    "霸总", "霸道总裁", "龙王", "战神归来", "神豪", "重生", "逆袭", "甜宠", "穿越",
+    "闪婚豪门", "娇妻", "嫩模", "一夜情", "跪舔"
+)
+E42_MINOR_REDLINE_WORDS = (
+    "校霸", "校园霸凌", "逼小学生下跪", "逼初中生下跪", "初中生怀孕",
+    "高中生怀孕", "殴打小学生", "校园暴力", "带人堵厕所", "扒校服"
+)
+E43_OLD_TROPE_WORDS = (
+    "武装直升机", "九龙令", "九龙玄铁令", "泔水桶", "从我胯下爬", "胯下之辱",
+    "狗食盆", "黑卡无限", "十个亿零花钱", "亿万黑卡"
+)
+
 # ---- 独白 / 旁白（非说话的叙述通道）----
 VO_OS_TAGS = ("内心独白", "独白", "心声")            # 只有观众听见的说话人心声
 VO_VO_TAGS = ("旁白", "画外音", "画面字幕", "字幕")   # 第三人称点题 / 时间锚
@@ -176,7 +206,7 @@ _VO_LINE_RE = re.compile(r"^(内心独白|独白|心声|旁白|画外音|画面�
 def _vo_line(line):
     """独白/旁白行 → (kind, 内容)；kind ∈ {'os' 内心独白, 'vo' 旁白/字幕}；非独白行返回 None"""
     s = line.strip()
-    if not s or s.startswith(("[", "△", "【", "#", ">")):
+    if not s or s.startswith(("[", "△", "▲", "【", "#", ">", "-", "*")):
         return None
     m = _VO_LINE_RE.match(s)
     if not m:
@@ -187,7 +217,7 @@ def _vo_line(line):
 def _is_dialogue(line):
     """对白行: 角色名(可选括号提示): 台词  —— 不以[ △ 【开头，且不是独白/旁白行"""
     s = line.strip()
-    if not s or s.startswith(("[", "△", "【", "#", ">")):
+    if not s or s.startswith(("[", "△", "▲", "【", "#", ">", "-", "*")):
         return None
     if _vo_line(s):
         return None
@@ -219,8 +249,8 @@ def net_chars(text):
             body = v[1]
         elif d is not None:
             body = d
-        elif s.startswith("△"):
-            body = re.sub(r"^△\s*", "", s)
+        elif _is_action_line(s):
+            body = _ACT_RE.sub("", s)
         elif s.startswith("【本集断章卡点】"):
             body = re.sub(r"^【本集断章卡点】\s*[:：]?\s*", "", s)
         else:
@@ -280,7 +310,7 @@ def first_content_lines(text, n=3):
     out = []
     for line in text.splitlines():
         s = line.strip().lstrip("\ufeff").strip()  # v4.9.1 修复回植: 剥离 BOM，防其挤占前3秒检测窗口
-        if not s or s.startswith(("#", ">", "第", "【", "[")):
+        if _is_meta_line(s):
             continue
         out.append(s)
         if len(out) >= n:
@@ -300,7 +330,7 @@ def conflict_mode(text):
     return "对话型"
 
 
-def validate(text, prev_texts=(), profile="auto"):
+def validate(text, prev_texts=(), profile="auto", market="domestic"):
     profile = resolve_profile(text, profile)
     prof = PROFILES[profile]
     mode = conflict_mode(text)
@@ -406,7 +436,7 @@ def validate(text, prev_texts=(), profile="auto"):
     seq = []
     for line in text.splitlines():
         s = line.strip()
-        if not s or s.startswith(("#", ">", "[场景", "[人物", "第【")):
+        if not s or s.startswith(("#", ">", "[场景", "[人物", "第【", "-", "*", "|")):
             continue
         if s.startswith("【本集断章卡点】") or s.startswith("[本集断章"):
             seq.append(("break", s)); continue
@@ -417,7 +447,7 @@ def validate(text, prev_texts=(), profile="auto"):
             seq.append((v[0], v[1])); continue
         if _is_dialogue(s) is not None:
             seq.append(("dia", s)); continue
-        if s.startswith("△"):
+        if _is_action_line(s):
             seq.append(("act", s)); continue
 
     os_cnt = sum(1 for c, _ in seq if c == "os")
@@ -472,7 +502,7 @@ def validate(text, prev_texts=(), profile="auto"):
                 dlg_chars += len(re.sub(r"[\s，。！？；：、…—]", "", v[1]))
             elif d is not None:
                 dlg_chars += len(re.sub(r"[\s，。！？；：、…—]", "", d))
-            elif s.startswith("△"):
+            elif _is_action_line(s):
                 action_lines += 1
         est = dlg_chars / DLG_PER_SEC + action_lines * act_credit + 5
         claimed = int(m_dur.group(1))
@@ -537,8 +567,8 @@ def validate(text, prev_texts=(), profile="auto"):
     closeup_tag_cnt = 0
     for line in text.splitlines():
         s = line.strip()
-        if s.startswith("△"):
-            body = re.sub(r"^△\s*", "", s)
+        if _is_action_line(s):
+            body = _ACT_RE.sub("", s)
             if "【慢镜头】" in body or "[慢镜头]" in body:
                 slowmo_cnt += 1
             if "【特写】" in body or "[特写]" in body:
@@ -583,7 +613,7 @@ def validate(text, prev_texts=(), profile="auto"):
     _jargon_hit = set()
     for _raw in text.splitlines():
         _s = _raw.strip()
-        if not _s or _s.startswith(("【", "[", "#", ">", "△")):
+        if not _s or _s.startswith(("【", "[", "#", ">", "△", "▲", "-", "*")):
             continue
         for _bad, _good in TYPO_LITERALS:
             if _bad in _s and _bad not in _hit:
@@ -615,8 +645,8 @@ def validate(text, prev_texts=(), profile="auto"):
             cur_sc = re.sub(r"^(?:\[场景\]|【场景】)\s*[:：]?\s*", "", _s)
             cur_first_act = None
             continue
-        if _s.startswith("△"):
-            _body = re.sub(r"^△\s*", "", _s)
+        if _is_action_line(_s):
+            _body = _ACT_RE.sub("", _s)
             if cur_sc is not None and cur_first_act is None:
                 cur_first_act = _body
             for _nw in UNSHOOTABLE_NEG_ACTIONS:
@@ -641,6 +671,20 @@ def validate(text, prev_texts=(), profile="auto"):
         _s2, _a2 = scene_blocks[_i + 1]
         if _s1 == _s2 and not any(v in _a2 for v in SCENE_TRANSITION_VERBS):
             warns.append(f"E40 同空间假切场：相邻两场均为「{_s2}」且新场首条△缺乏位移或时间过渡词")
+
+    # ---- 广电 12.1 专项治理三门禁（E41~E43）----
+    for _mw in E42_MINOR_REDLINE_WORDS:
+        if _mw in text:
+            fails.append(f"E42 未成年人提级保护红线（全市场拦截）：命中高危词「{_mw}」——严禁校霸美化、校园霸凌或儿童不良引导")
+            break
+    if market == "domestic":
+        _title_area = "\n".join(text.splitlines()[:5])
+        _hit41 = [w for w in E41_HOMOGENEOUS_TITLE_WORDS if w in _title_area]
+        if _hit41:
+            warns.append(f"E41 国内片名/头部同质化或低俗词告警「{'/'.join(_hit41[:3])}」——12.1 专项治理严控霸总/重生/逆袭/甜宠/穿越及低俗片名，建议去套路更名（海外剧请加 --market overseas）")
+        _hit43 = [w for w in E43_OLD_TROPE_WORDS if w in text]
+        if _hit43:
+            warns.append(f"E43 国内拜金炫富/极端羞辱旧套路告警「{'/'.join(_hit43[:3])}」——12.1 专项治理整治拜金炫富与低俗内容，国内剧本建议替换为现实利益博弈（海外剧请加 --market overseas）")
 
     return fails, warns, nc
 
@@ -686,8 +730,8 @@ def collect_notes(text, profile="auto"):
     act, dia = [], []
     for line in text.splitlines():
         s = line.strip()
-        if s.startswith("△"):
-            act.append(len(_STRIP_RE.sub("", re.sub(r"^△\s*", "", s))))
+        if _is_action_line(s):
+            act.append(len(_STRIP_RE.sub("", _ACT_RE.sub("", s))))
         else:
             d = _is_dialogue(s)
             if d is not None:
@@ -1117,13 +1161,24 @@ def self_test():
     if not any(x.startswith("E40 ") for x in w40):
         print("FAIL self-test: 同空间假切场应报 E40 WARN:", w40); ok = 0
 
+    # ---- 广电 12.1 专项治理与国内/海外双轨回归（E41~E43）----
+    _, w41_dom, _ = validate(GOOD, market="domestic")
+    if not any(x.startswith("E41 ") for x in w41_dom) or not any(x.startswith("E43 ") for x in w41_dom):
+        print("FAIL self-test: 国内模式应检出 E41/E43:", w41_dom); ok = 0
+    _, w41_ovs, _ = validate(GOOD, market="overseas")
+    if any(x.startswith("E41 ") or x.startswith("E43 ") for x in w41_ovs):
+        print("FAIL self-test: 海外模式应放行 E41/E43:", w41_ovs); ok = 0
+    e42_bad = GOOD.replace("陈峰（恼羞成怒）：你找死！给我废了他双手！", "陈峰（恼羞成怒）：老子就是校霸，带人堵厕所给我打！")
+    if not any(x.startswith("E42 ") for x in validate(e42_bad, market="domestic")[0]) or not any(x.startswith("E42 ") for x in validate(e42_bad, market="overseas")[0]):
+        print("FAIL self-test: 校霸/校园霸凌在全市场均应报 E42 FAIL"); ok = 0
+
     print("[+] self-test PASSED" if ok else "[-] self-test FAILED")
     return 0 if ok else 1
 
 
 def parse_args(args):
     """返回 (path, profile, prev_paths)；用法错误抛 SystemExit(2)"""
-    path, profile, prevs = None, "auto", []
+    path, profile, prevs, market = None, "auto", [], "domestic"
     i = 0
     while i < len(args):
         a = args[i]
@@ -1143,12 +1198,19 @@ def parse_args(args):
             if val not in PROFILES:
                 print(f"[-] --format 只接受 {'/'.join(PROFILES)}，收到「{val}」"); raise SystemExit(2)
             profile = val
+        elif a == "--market" or a.startswith("--market="):
+            mval = a.split("=", 1)[1] if "=" in a else (args[i + 1] if i + 1 < len(args) else "")
+            if "=" not in a:
+                i += 1
+            if mval not in ("domestic", "overseas"):
+                print(f"[-] --market 只接受 domestic/overseas，收到「{mval}」"); raise SystemExit(2)
+            market = mval
         elif a.startswith("--"):
             print(f"[-] 未知参数「{a}」"); raise SystemExit(2)
         elif path is None:
             path = a
         i += 1
-    return path, profile, prevs
+    return path, profile, prevs, market
 
 
 def main():
@@ -1158,7 +1220,7 @@ def main():
     if args[0] == "--self-test":
         return self_test()
     try:
-        path, profile, prevs = parse_args(args)
+        path, profile, prevs, market = parse_args(args)
     except SystemExit as e:
         return e.code or 2
     if not path:
@@ -1182,9 +1244,9 @@ def main():
             print(f"[-] 无法读取前集文件: {p}"); return 2
     prev_texts = [open(p, encoding="utf-8-sig").read() for p in prevs]
     profile = resolve_profile(text, profile)
-    fails, warns, nc = validate(text, prev_texts, profile)
+    fails, warns, nc = validate(text, prev_texts, profile, market=market)
     notes = collect_notes(text, profile)
-    print(f"== {path}  [{profile} {PROFILES[profile]['label']}]  正文体量≈{nc} ==")
+    print(f"== {path}  [{profile} {PROFILES[profile]['label']} | market={market}]  正文体量≈{nc} ==")
     for x in fails:
         print("[-] FAIL:", x)
     for x in warns:

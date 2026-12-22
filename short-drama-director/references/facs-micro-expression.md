@@ -1,4 +1,6 @@
 # FACS 微表情引擎：情绪 = 可测量的面部肌肉动作 (FACS Micro-Expression Engine)
+> ℹ️ **V9.0.0 归属声明**：本文件归属表演词库/专项细则层，**总控表演调度唯一权威见 `short-drama-director/references/acting-direction.md`**。
+
 
 > ⭐ **★权威（表情与微表情域）**：凡写人物表情、微表情、眼神、哭笑怒隐忍玩味克制等表演提示词，一律按本引擎执行。与 `wenxi-micro-expression.md`（文戏情绪六阶段·管情绪弧线与对白保护）协同：六阶段定"这一拍情绪走到哪"，本引擎定"脸上肌肉具体怎么动"。
 >

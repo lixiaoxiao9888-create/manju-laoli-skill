@@ -1,4 +1,6 @@
 # 多段衔接策略（Segment Continuity Strategy）— 已收归总控
+> ℹ️ **V9.0.0 归属与从属声明**：本文件为空间站位体系的细分工具/台账格式参考；**段内站位决策唯一权威见 `short-drama-director/references/blocking-direction.md`**，**跨段衔接唯一权威见 `short-drama-director/references/segment-splicing.md`**，口径冲突时以两份主权威为准。
+
 
 > ⚠️ **本文件已并入总控权威文件，此处仅作指针保留。**
 

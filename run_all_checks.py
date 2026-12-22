@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""漫剧老李 AIGC 全流程 Skill (V8.2.0-SLIM) 根目录统一自检入口
+"""漫剧老李 AIGC 全流程 Skill (V9.0.0) 根目录统一自检入口
 
 用法:
     python run_all_checks.py
@@ -21,6 +21,7 @@ CHECKS = [
     ("提示词一键防字幕清洗自检 (autofix_feed.py)", [sys.executable, os.path.join(ROOT, "sd-feed-engine/scripts/autofix_feed.py"), "--self-test"]),
     ("离线看板编译与另册挂载自检 (build_board_lite.py)", [sys.executable, os.path.join(ROOT, "short-drama-director/scripts/build_board_lite.py"), "--self-test"]),
     ("统一阶段门禁入口自检 (run_stage.py)", [sys.executable, os.path.join(ROOT, "run_stage.py"), "--self-test"]),
+    ("开场锁精简指令动态编译自检 (compile_episode_brief.py)", [sys.executable, os.path.join(ROOT, "short-drama-director/scripts/compile_episode_brief.py"), "--self-test"]),
 ]
 
 

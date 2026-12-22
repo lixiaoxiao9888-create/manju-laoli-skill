@@ -46,7 +46,7 @@
 - **③ 顶部俯视图**：展示顶部结构、开口与纹样分布。
 - **④ 关键细节特写**：〔纹样 / 结构部件 / 磨损痕迹 / 特殊工艺〕。
 
-⛔ **总数纪律（硬性）**：**不设独立大主图、同一视角不得重复出现、不得出现第 5 格** —— 在四格之外再画一遍正面、或另出一张大图，均视为版式违规。（2026-10-12 与角色立绘**同源病灶**：写成「主图 + 多视角图」会被模型按加法出成多格。）
+⛔ **总数纪律（硬性）**：**不设独立大主图、同一视角不得重复出现、不得出现第 5 格** —— 在四格之外再画一遍正面、或另出一张大图，均视为版式违规。（与角色立绘**同源病灶**：写成「主图 + 多视角图」会被模型按加法出成多格。）
 
 negative prompt: duplicate view angle panel, extra fifth panel, five-panel layout, standalone oversized prop render beside the four-panel sheet, repeated front view, human hand, person, silhouette
 

@@ -1,4 +1,6 @@
 # 空间参考系统 V3（历史版 · 索引说明页）
+> ℹ️ **V9.0.0 归属与从属声明**：本文件为空间站位体系的细分工具/台账格式参考；**段内站位决策唯一权威见 `short-drama-director/references/blocking-direction.md`**，**跨段衔接唯一权威见 `short-drama-director/references/segment-splicing.md`**，口径冲突时以两份主权威为准。
+
 
 > 🗄️ **LEGACY / 备查**：本文件为历史版空间系统，**已不再保留完整正文**（旧版 ASCII 空间图 / 空间关键帧 / 外部专业分镜解析规则已归档至 CHANGELOG 历史条目）。**日常任务一律用：导演稿的「文字平面图」+ 投喂词的「一行式【站位声明】」**，完整规则见 `blocking-direction.md` §一（★权威 · 文字平面图）与 `asset-spatial-ledger.md` §三（★权威 · S0~S4 空间站位分级）。
 

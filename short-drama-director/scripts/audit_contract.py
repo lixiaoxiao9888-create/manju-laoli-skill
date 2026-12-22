@@ -32,20 +32,30 @@ SUITE_DIR = os.path.dirname(BASE_DIR)
 
 # 10 张满配主力导演卡正主短语与关键指纹（与 style-bible/director-param-library.md & style-prefix-blocks.md 同源）
 CANONICAL_DIRECTOR_CARDS = {
-    "01": {"name": "张艺谋", "keywords": ("浓烈色块", "高饱和", "仪式对称", "大远景", "1:8", "冷暖对冲")},
-    "03": {"name": "王家卫", "keywords": ("霓虹", "抽帧", "前景遮挡", "浅景深", "1:6", "暗绿", "暖黄")},
-    "04": {"name": "徐克", "keywords": ("广角", "斜角", "高速", "急推", "1:8", "冷青", "16mm", "18mm")},
-    "06": {"name": "乌尔善", "keywords": ("神话", "重工业", "金青", "火光", "1:8", "图腾", "厚重")},
-    "07": {"name": "路阳", "keywords": ("冷青", "暖橙", "烛火", "火折", "浅景深", "1:8", "1:10", "硬切", "冷峻")},
-    "12": {"name": "袁和平", "keywords": ("硬桥硬马", "中景", "全景", "拳脚", "力道", "竹林", "青灰")},
-    "33": {"name": "朴赞郁", "keywords": ("幽绿", "暗红", "对称", "俯拍", "折磨", "冷冽", "1:8", "1:10", "高反差")},
-    "39": {"name": "大卫·芬奇", "keywords": ("冷黄绿", "青灰", "阴郁", "机械", "定焦", "1:6", "1:8", "精准")},
-    "52": {"name": "罗杰·狄金斯", "keywords": ("单源", "实用光", "剪影", "冷青灰", "阴影侧", "1:6", "1:8", "35~85mm")},
-    "64": {"name": "MAPPA", "keywords": ("高对比", "粗黑边", "速度线", "冲击帧", "广角透视", "粒子")},
-    "65": {"name": "国漫3D仙侠", "keywords": ("国漫3D", "半写实", "PBR", "丝绸", "丁达尔", "流光剑气")},
-    "66": {"name": "暗黑神话游戏CG", "keywords": ("虚幻5", "游戏CG", "PBR", "甲胄", "暗黑", "丁达尔")},
-    "71": {"name": "国漫3D进阶水墨", "keywords": ("三渲二", "水墨", "枯笔", "飞白", "墨韵", "朱砂")},
-    "72": {"name": "东方神话3D奇幻", "keywords": ("东方神话", "3D", "次表面散射", "青绿", "赤金", "法相")},
+    "01": {"name": "清俊古风国漫3D", "keywords": ('清俊', '天青', '月白', '次表面散射', '3D半写实', '轻烟')},
+    "02": {"name": "东方奇幻仙侠国漫3D", "keywords": ('奇幻', '青绿', '赤金', '云海', '体积光', 'PBR')},
+    "03": {"name": "暗黑诡修国漫3D", "keywords": ('暗黑', '玄黑', '冷钢青', '战损', '灰烬', '高反差')},
+    "04": {"name": "国潮赛博机甲国漫3D", "keywords": ('赛博', '机甲', '硬表面', '冷钢灰', '霓虹', '电弧')},
+    "05": {"name": "日系清新治愈2D", "keywords": ('日系', '赛璐璐', '晴空蓝', '细线稿', '暖阳', '光晕')},
+    "06": {"name": "唯美古风2.5D半厚涂", "keywords": ('2.5D', '半厚涂', '浅暖白', '冷灰暗部', '窗纱', '浮尘')},
+    "07": {"name": "暗黑热血硬派2D", "keywords": ('硬派', '墨线', '重阴影', '猩红', '手绘', '气浪')},
+    "08": {"name": "东方水墨青绿写意", "keywords": ('水墨', '宣纸', '飞白', '松烟墨', '石青', '朱砂')},
+    "09": {"name": "冷峻暗黑武侠实拍", "keywords": ('武侠', '青灰', '玄黑', '火把暖橙', '冷雨', '钢刀')},
+    "10": {"name": "厚重权谋古装实拍", "keywords": ('权谋', '绛红', '暗金', '烛火', '织锦', '沉香')},
+    "11": {"name": "清雅宋明古偶实拍", "keywords": ('清雅', '藕荷', '月白', '天青', '纱幔', '自然天光')},
+    "12": {"name": "80/90年代怀旧实拍", "keywords": ('年代', '暖黄', '复古胶片', '搪瓷', '炊烟', '质朴')},
+    "13": {"name": "都市轻喜明快实拍", "keywords": ('明快', '通透', '暖白', '莫兰迪', '低反差', '现代都市')},
+    "14": {"name": "韩系唯美都市豪门实拍", "keywords": ('韩系', '奶油光', '香槟暖金', '高级灰', '散景', '落地窗')},
+    "15": {"name": "港风复古暖黄霓虹实拍", "keywords": ('港风', '胶片颗粒', '钨丝暖黄', '霓虹青绿', '光晕', '潮湿反光')},
+    "16": {"name": "现实主义市井烟火实拍", "keywords": ('市井', '烟火', '纪实', '实用光', '生活纹理', '自然原色')},
+    "17": {"name": "现代冷青刑侦悬疑实拍", "keywords": ('刑侦', '悬疑', '冷青', '钢灰', '单源实用光', '硬阴影')},
+    "18": {"name": "低照度规则怪谈实拍", "keywords": ('规则怪谈', '低照度', '惨绿', '应急红光', '霉斑', '压抑')},
+    "19": {"name": "硬核冷调科幻废土实拍", "keywords": ('科幻', '废土', '冷青', '沙尘锈橙', '工业磨损', '体积光')},
+    "20": {"name": "赛博朋克雨夜霓虹实拍", "keywords": ('赛博朋克', '雨夜', '霓虹', '蓝紫青红', '镜面反光', '蒸汽')},
+    "21": {"name": "3D盲盒潮玩手办", "keywords": ('盲盒', '潮玩', '哑光PVC', '马卡龙', '棚拍柔光', 'Q版')},
+    "22": {"name": "温暖3D动画电影", "keywords": ('3D动画', '黄金时刻', '毛绒纤维', '次表面散射', '童话', '温暖')},
+    "23": {"name": "定格粘土毛毡微缩", "keywords": ('定格', '粘土', '毛毡', '微缩', '手工指纹', '复古手工艺')},
+    "24": {"name": "美漫波普强对比", "keywords": ('美漫', '波普', '半调网点', '高饱和撞色', '硬阴影', '轮廓光')},
 }
 
 CONTRACT_ITEMS_FULL = [
@@ -192,6 +202,23 @@ def _audit_p0a_locks(text, mode="full", base_dir=None):
     return passed, issues, out_warns
 
 
+def _extract_lock_value(text, aliases):
+    """从文本的 [LOCK] 台账行提取指定锁的值（未命中返回空字符串）。"""
+    for line in text.splitlines():
+        s = line.strip()
+        if not s.startswith("[LOCK]"):
+            continue
+        row = {}
+        for part in s[len("[LOCK]"):].split("|"):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                row[k.strip().lower()] = v.strip()
+        nm = row.get("name", "")
+        if any(nm == a or (len(a) >= 2 and a in nm) for a in aliases):
+            return row.get("value", "")
+    return ""
+
+
 def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=None):
     """仅检查结构指纹；不证明内容正确、逐项完整或语义核销。"""
     if delivery not in (None, "full-project", "agent-bundle", "feed-only"):
@@ -253,62 +280,92 @@ def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=Non
     # 与 CHR 检查原有的双变体口径对齐（SCN/PRP 此前只认单一带空格写法，口径不一）。
     _tn = re.sub(r"[\s\u3000]+", "", text)
     _tnl = _tn.lower()
-    has_chr_template = (
-        (
-            "全图共4格" in _tn
-            and ("无脸全身" in _tn or "featurelessface" in _tnl)
-            and "五官10项" in _tn
-            and ("voicedescription" in _tnl or "图底音色速览标签" in _tn)
-        )
-        or (
-            "八格拼版" in _tn
-            and "面部标记" in _tn
-            and ("声线锚定" in _tn or "voicedescription" in _tnl)
-        )
-    )
-    if has_chr_template:
-        passed.append("CT2-CHR 角色四格无脸立绘提示词命中结构指纹（4格/无脸全身/五官10项/Voice标签；不证明模板完整性）")
+    _is_m0_pure = bool(re.search(r"素材形态\s*[:：]\s*M0\b", text)) and not re.search(r"图\s*\d+", text)
+    if _is_m0_pure:
+        passed.append("CT2-M0 纯提示词形态（M0 · 无图号）豁免资产出图提示词")
     else:
-        issues.append(
-            "CT2-CHR 角色资产提示词未按权威模板展开（疑似简笔糊弄版！）——必须回读 "
-            "`sd-asset-engine/references/character-portrait-templates.md`，写出「全图共 4 格 + ①面部特写唯一清晰脸 + "
-            "②③④无脸全身(featureless face,含头含鞋) + 身份外观三件套 + 五官10项锁定 + 图底声纹锚 + Voice Description 英文标签 + 负向词」"
-            "；若资产已拆册交付，请在本稿写明「资产另册：{文件名}」"
-        )
+      has_chr_template = (
+          (
+              "全图共4格" in _tn
+              and ("无脸全身" in _tn or "featurelessface" in _tnl)
+              and "五官10项" in _tn
+              and ("voicedescription" in _tnl or "图底音色速览标签" in _tn)
+          )
+          or (
+              "八格拼版" in _tn
+              and ("面部标记" in _tn or "五官10项" in _tn)
+              and ("声线锚定" in _tn or "voicedescription" in _tnl)
+          )
+      )
+      if has_chr_template:
+          passed.append("CT2-CHR 角色四格无脸立绘提示词命中结构指纹（4格/无脸全身/五官10项/Voice标签；不证明模板完整性）")
+      else:
+          issues.append(
+              "CT2-CHR 角色资产提示词未按权威模板展开（疑似简笔糊弄版！）——必须回读 "
+              "`sd-asset-engine/references/character-portrait-templates.md`，写出「全图共 4 格 + ①面部特写唯一清晰脸 + "
+              "②③④无脸全身(featureless face,含头含鞋) + 身份外观三件套 + 五官10项锁定 + 图底声纹锚 + Voice Description 英文标签 + 负向词」"
+              "；若资产已拆册交付，请在本稿写明「资产另册：{文件名}」"
+          )
 
-    has_scn_template = (
-        ("场景母版" in _tn or "无人空镜基准图" in _tn)
-        and (
-            "五宫格摄影机矩阵" in _tn
-            or ("五宫格" in _tn and "参考场景锁定模式" in _tn)
-            or "九宫格摄影机矩阵" in _tn
-            or ("3×3九宫格" in _tn and "参考场景锁定模式" in _tn)
-        )
-        and ("标注降级条款" in _tn or "画面纯净要求" in _tn or "对照表" in _tn)
-    )
-    if has_scn_template:
-        passed.append("CT2-SCN 场景母版 + 3×3 九宫格 8 字段提示词命中结构指纹（不证明模板完整性）")
-    else:
-        issues.append(
-            "CT2-SCN 场景资产提示词未按权威模板展开（疑似简笔糊弄版！）——必须回读 "
-            "`sd-asset-engine/references/scene-grid-template.md` 与 `asset-spatial-ledger.md §四`，"
-            "同时产出「① 16:9 无人场景母版」与「② 16:9 五宫格完整 8 字段（左2/3鸟瞰+右1/3四向，含【五宫格摄影机矩阵】、【参考场景锁定模式】、标注降级条款）」"
-            "；若资产已拆册交付，请在本稿写明「资产另册：{文件名}」"
-        )
+      _scn_lock = _extract_lock_value(text, ("场景方案", "场景站位方案", "场景站位"))
+      _is_scn_single_lock = any(k in _scn_lock for k in ("正常单场景", "正常场景", "单场景", "不带白模", "纯场景"))
+      _is_scn_fused_lock = any(k in _scn_lock for k in ("融合", "二合一", "C++", "单张实景"))
 
-    has_prp_template = (
-        ("道具设定图" in _tn or "道具提示词" in _tn)
-        and ("单体静物" in _tn or "单张" in _tn or "正面视图" in _tn and "45°侧视图" in _tn and "俯视图" in _tn)
-        and ("禁止手持" in _tn or "不出现人物、人手" in _tn)
-    )
-    if has_prp_template:
-        passed.append("CT2-PRP 道具四格设定图提示词命中结构指纹（不证明模板完整性）")
-    else:
-        issues.append(
-            "CT2-PRP 道具资产提示词未按权威模板展开（疑似简笔糊弄版或缺失！）——必须回读 "
-            "`sd-asset-engine/references/prop-template.md`，写出「全图共 4 格（①正面视图/②45°侧视图/③顶部俯视图/④关键细节特写）+ 禁止手持展示 + negative prompt」"
-            "；若资产已拆册交付，请在本稿写明「资产另册：{文件名}」"
-        )
+      has_scn_grid = (
+          ("场景母版" in _tn or "无人空镜基准图" in _tn or "五宫格" in _tn)
+          and (
+              "五宫格摄影机矩阵" in _tn
+              or ("五宫格" in _tn and "参考场景锁定模式" in _tn)
+              or "九宫格摄影机矩阵" in _tn
+              or ("3×3九宫格" in _tn and "参考场景锁定模式" in _tn)
+          )
+          and ("标注降级条款" in _tn or "画面纯净要求" in _tn or "对照表" in _tn)
+      )
+      has_scn_single = (
+          ("正常单场景" in _tn or "单场景图" in _tn or "实拍空镜" in _tn or "场景母版" in _tn or "无人空镜基准图" in _tn)
+          and ("16:9" in _tn)
+          and ("空镜" in _tn or "无人" in _tn or "实拍" in _tn)
+      )
+      has_scn_fused = (
+          ("融合图" in _tn or "等轴测彩棋" in _tn or "彩棋单图" in _tn or "实景45°等轴测" in _tn)
+          and ("16:9" in _tn)
+      )
+
+      if _is_scn_single_lock:
+          has_scn_template = has_scn_single
+          _scn_pass_msg = "CT2-SCN 场景资产按锁 7「① 正常单场景图」命中 16:9 完整实拍空镜指纹"
+      elif _is_scn_fused_lock:
+          has_scn_template = has_scn_fused or has_scn_grid
+          _scn_pass_msg = "CT2-SCN 场景资产按锁 7「③ 五宫格与白模融合图」命中结构指纹"
+      else:
+          has_scn_template = has_scn_grid or has_scn_single or has_scn_fused
+          _scn_pass_msg = "CT2-SCN 场景资产提示词命中权威模板结构指纹（不证明模板完整性）"
+
+      if has_scn_template:
+          passed.append(_scn_pass_msg)
+      else:
+          issues.append(
+              "CT2-SCN 场景资产提示词未按锁 7 选定方案的权威模板展开——请回读 "
+              "`sd-asset-engine/references/scene-grid-template.md`："
+              "①正常单场景图按 §10.0 输出单张 16:9 完整实拍空镜；"
+              "②五宫格+白模输出五宫格 8 字段+3D彩棋白模；"
+              "③融合图输出 16:9 实景45°等轴测彩棋单图。"
+              "若资产已拆册交付，请在本稿写明「资产另册：{文件名}」"
+          )
+
+      has_prp_template = (
+          ("道具设定图" in _tn or "道具提示词" in _tn or "道具四格" in _tn or "道具设定板" in _tn)
+          and ("单体静物" in _tn or "单张" in _tn or "正面视图" in _tn and "45°侧视图" in _tn and "俯视图" in _tn)
+          and ("禁止手持" in _tn or "不出现人物、人手" in _tn)
+      )
+      if has_prp_template:
+          passed.append("CT2-PRP 道具设定图提示词命中结构指纹（默认单张单体静物或按需4格；不证明模板完整性）")
+      else:
+          issues.append(
+              "CT2-PRP 道具资产提示词未按权威模板展开（疑似简笔糊弄版或缺失！）——必须回读 "
+              "`sd-asset-engine/references/prop-template.md`，写出「道具设定图 + 16:9 单张纯净单体静物（一物一图·默认）或复杂机关4格（正面/45°侧/俯视/特写）+ 禁止手持展示 + negative prompt」"
+              "；若资产已拆册交付，请在本稿写明「资产另册：{文件名}」"
+          )
 
     # 3. CT3: Style-Bible canonical verification
     detected_card = director
@@ -342,12 +399,16 @@ def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=Non
         else:
             issues.append("CT4-BLK 缺失 P3 场面调度层（须含空间坐标系文字平面图与权力几何演进表，权威见 blocking-direction.md）")
 
-        if "故事板图" in text and "面板 1" in text and "图形化交付清单" in text:
-            passed.append("CT4-SBD P3 故事板图 CLEAN_GRID 与《P3 图形化交付清单》在位")
+        _sb_lock = _extract_lock_value(text, ("故事板", "黑白素描故事板", "素描故事板"))
+        _skip_sb = bool(_sb_lock and any(k in _sb_lock for k in ("不需要", "暂不", "不出", "②")))
+        if _skip_sb:
+            passed.append("CT4-SBD 黑白素描故事板已按开场锁 8「② 暂不需要」自动豁免")
+        elif "故事板图" in text and ("面板 1" in text or "格1" in text or "宫格" in text) and "图形化交付清单" in text:
+            passed.append("CT4-SBD P3 黑白素描故事板图 CLEAN_GRID 与《P3 图形化交付清单》在位")
         else:
             issues.append(
-                "CT4-SBD 缺失 P3《故事板图 CLEAN_GRID》（每段一张，含面板 1~4/6 相位拆解）或《P3 图形化交付清单》"
-                "（权威见 sd-storyboard-engine/references/storyboard-sheet-template.md）"
+                "CT4-SBD 缺失 P3《黑白素描故事板图 CLEAN_GRID》（含面板/宫格拆解）或《P3 图形化交付清单》"
+                "（权威见 sd-storyboard-engine/references/storyboard-sheet-template.md；若用户不需要请在开场锁 8 选「② 暂不需要」）"
             )
 
     # 5. CT5: P4 Feed blocks & segment boundary table
@@ -383,8 +444,14 @@ def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=Non
         _p45_hit.append(f"跨 {len(_p45_scns)} 个场景")
     if _p45_crossseg >= 2 and _p45_hit:
         pass
+    _sb_lock_p45 = _extract_lock_value(text, ("故事板", "黑白素描故事板", "素描故事板"))
+    _skip_sb_p45 = bool(_sb_lock_p45 and any(k in _sb_lock_p45 for k in ("不需要", "暂不", "不出", "②")))
     if _p45_hit:
-        if ("预演故事板" in text) and ("要看" in text or "本段要验" in text):
+        if _skip_sb_p45:
+            passed.append("CT5-P45 《预演故事板》已按开场锁 8「② 暂不需要」自动豁免")
+        elif "预演故事板：⛔未附" in text or "预演故事板: ⛔未附" in text:
+            passed.append("CT5-P45 《预演故事板》已显式声明豁免理由")
+        elif ("预演故事板" in text) and ("要看" in text or "本段要验" in text):
             passed.append("CT5-P45 《预演故事板》在位（触发：" + "、".join(_p45_hit) + "）")
         else:
             issues.append(
@@ -431,11 +498,11 @@ def _self_test():
     buf = StringIO()
     sys.stdout = buf
     try:
-        print_init_checklist("full", "33")
+        print_init_checklist("full", "09")
     finally:
         sys.stdout = old_stdout
     out = buf.getvalue()
-    assert "CT2-CHR" in out and "朴赞郁" in out, "init checklist self-test failed"
+    assert "CT2-CHR" in out and "冷峻暗黑武侠实拍" in out, "init checklist self-test failed"
 
     # 2. Verify full compliant sample passes 0 issues
     #    ★ 2026-11-25：compliant 样本必须带锁台账，否则 CT1-P0A 会（正确地）判 FAIL
@@ -460,11 +527,11 @@ def _self_test():
     # 3. Verify sketchy / incomplete sample is caught on CT1, CT2, CT3, CT4, CT6
     sketchy_sample = (
         "# 某剧分镜看板\n"
-        "导演卡：33 朴赞郁（高对比冷蓝深红）\n"
+        "影调美术卡：09 冷峻暗黑武侠实拍\n"
         "## P2.5 资产提示词\n- 霍擎：50岁，穿绯袍。\n"
         "【站位声明】@霍擎（画面左）\n【时间轴分镜】\n"
     )
-    iss2, _, _ = audit_markdown(sketchy_sample, mode="full", director="33")
+    iss2, _, _ = audit_markdown(sketchy_sample, mode="full", director="09")
     codes = " ".join(iss2)
     for req_code in ("CT1-P0B", "CT2-CHR", "CT2-SCN", "CT2-PRP", "CT3-STY", "CT4-SBD", "CT6-WIR", "CT6-LED"):
         assert req_code in codes, f"sketchy sample should trigger {req_code}, got {iss2}"
@@ -499,14 +566,23 @@ def main():
     with open(args.file, "r", encoding="utf-8") as f:
         txt = f.read()
 
-    # ★审计补丁P1：CLI 自动识别「投喂单元」，否则一份纯投喂稿会被按项目交付包核销、
-    #   一次误报 9 项（情绪锚点表/人物锚卡/调度/故事板/台账），与 validate_prompt 口径不一致。
-    if args.delivery is None and (txt.count("【画幅风格】") >= 2) and not re.search(
-            r"资产提示词|角色四格板|八格拼版|场景母版|五宫格提示词|九宫格提示词", txt):
-        args.delivery = "feed-only"
-        print("[i] 识别为「投喂单元」（≥2 组七段式、无资产模板段）→ 按 feed-only 核销（核 CT5-/CT6-WIR + 资产 CT2-*）；"
-              "若资产已拆册交付，请在稿内写明「资产另册：{文件名}」以豁免 CT2；"
-              "要做全项目核销请显式加 --delivery full-project")
+    # ★审计补丁P1/V9.0.0：CLI 自动识别「投喂单元」与「干净交付主档（agent-bundle）」
+    #   1) 剔除「资产另册：...」声明行后再检测正文中是否真含资产模板段，防止「资产另册：03_资产提示词.md」误触发 full-project；
+    #   2) 若稿件按 C·补 规范只含「资产提示词 + 投喂提示词」而不含内部工作档案（世界锚卡/情绪锚点表/表演主档案），
+    #      自动按 agent-bundle 核销，避免与「内部档案不进交付主档」规则互相打架。
+    _txt_no_sidecar = re.sub(r"(?m)^.*资产另册[：:].*$", "", txt)
+    if args.delivery is None and (txt.count("【画幅风格】") >= 1):
+        _has_asset_sec = bool(re.search(
+            r"资产提示词|角色四格板|八格拼版|场景母版|单场景图|五宫格提示词|九宫格提示词", _txt_no_sidecar))
+        _has_internal_sec = bool(re.search(r"世界锚卡|人物锚卡|情绪锚点表|角色表演主档案", _txt_no_sidecar))
+        if not _has_asset_sec:
+            args.delivery = "feed-only"
+            print("[i] 识别为「投喂单元」（≥1 组七段式、正文无资产模板段）→ 按 feed-only 核销（核 CT5-/CT6-WIR；"
+                  "已写「资产另册」自动豁免 CT2）；要做全项目核销请显式加 --delivery full-project")
+        elif not _has_internal_sec:
+            args.delivery = "agent-bundle"
+            print("[i] 识别为「标准交付主档（资产+投喂，不含内部工作档案）」→ 按 agent-bundle 核销（核 CT2/CT5/CT6-WIR）；"
+                  "要做全项目内部档案核销请显式加 --delivery full-project")
     issues, warns, passed = audit_markdown(txt, mode=args.mode, director=args.director, delivery=args.delivery,
                                            base_dir=os.path.dirname(os.path.abspath(args.file)))
     print(f"=== 📋 全流程交付契约核销报告 ({os.path.basename(args.file)} | mode={args.mode}) ===")

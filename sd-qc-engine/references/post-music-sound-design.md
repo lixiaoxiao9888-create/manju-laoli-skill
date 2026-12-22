@@ -149,7 +149,7 @@ suspense / no vocals / soft piano / low drone / slow build / minimal
 不要鼓点盖过对白、不要模仿具体歌手或具体歌曲。
 ```
 
-### 三个完整配乐写法  ·  **（P14 已剔除示例内容）**
+### 三个完整配乐写法
 
 ## 七、剪辑与混音建议
 

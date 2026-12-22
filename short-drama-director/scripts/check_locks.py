@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""锁凭证机检 (check_locks.py) · V8.2.0-SLIM-rev2
+"""锁凭证机检 (check_locks.py) · V9.0.0-rev2
 
 为什么存在这个脚本（2026-11-25 用户追责事故）：
     包规第 61/112/248 行写明「五道前置锁 + I 画风锁全部必须弹出让用户选」，
@@ -22,16 +22,16 @@
     [LOCK] name=A | value=2.5 | src=user | ev=卡片勾选「① Seedance 2.5」 | ts=2026-11-25T14:20
     <!-- LOCK-LEDGER:END -->
 
-必需项：〇·1 素材来源 / A 模型 / B 画幅 / C 交付 / 板式 / I 画风
+必需项：市场 / 〇·1 素材来源 / A 模型 / B 画幅 / 板式 / 场景方案 / 故事板 / I 画风（C 交付形态已取消，统一由迷你工作台内置导出 MD/离线看板）
     D 段缝：多段任务（--multi-segment）必填；单段任务可省
 
 判定项：
     L1 台账块在位（含 BEGIN/END 标记）
-    L2 六项必需锁齐全（多段任务加 D 共七项）
+    L2 单段 8 项 / 多段（--multi-segment）9 项必需锁齐全（D 段缝二选一：①换机位硬切首选 / ②首尾帧·末 0.5s 稳停定格）
     L3 每项 src=user —— 出现 default/agent/infer/preset 即 FAIL（这就是「代填」）
     L4 ev 为用户凭证（含「」/""/勾选/用户回 之一），且不含 默认/代填/推断/假设/推测
     L5 ts 为 YYYY-MM-DD 或 ISO 时间
-    L6 值域合法（A ∈ 2.5/2.0；B ∈ 16:9/9:16/21:9；板式 四格/八格 二选一）
+    L6 值域合法（A ∈ 2.6/2.5/2.0；B ∈ 16:9/9:16/21:9；板式 四格/八格 二选一）
     L7 无重复锁项（同一锁写两行 = 后写覆盖前写，属静默改锁）
 """
 import os
@@ -40,12 +40,13 @@ import sys
 import tempfile
 
 REQUIRED = [
+    ("市场", ("市场", "发行市场", "合规轨", "发行市场与合规轨")),
     ("〇·1", ("〇·1", "〇1", "素材来源")),
     ("A", ("A", "A 模型", "模型版本")),
     ("B", ("B", "B 画幅", "画幅")),
-    ("C", ("C", "C 交付", "交付形态")),
     ("板式", ("板式", "角色资产板式")),
     ("场景方案", ("场景方案", "场景站位方案", "场景站位", "场景")),
+    ("故事板", ("故事板", "纯黑白线稿故事板", "黑白线稿故事板", "黑白素描故事板", "素描故事板")),
     ("I", ("I", "I 画风", "画风锁")),
 ]
 REQUIRED_MULTI = ("D", ("D", "D 段缝", "段缝衔接"))
@@ -62,14 +63,15 @@ BEGIN_MARK = "<!-- LOCK-LEDGER:BEGIN -->"
 END_MARK = "<!-- LOCK-LEDGER:END -->"
 
 TEMPLATE = """<!-- LOCK-LEDGER:BEGIN -->
+[LOCK] name=市场 | value=①国内精品（12.1全量合规） | src=user | ev=卡片勾选「① 国内精品」 | ts=YYYY-MM-DDTHH:MM
 [LOCK] name=〇·1 | value=③对标爆款 | src=user | ev=用户原话「（原句照抄）」 | ts=YYYY-MM-DDTHH:MM
 [LOCK] name=A | value=2.5 | src=user | ev=卡片勾选「① Seedance 2.5」 | ts=YYYY-MM-DDTHH:MM
 [LOCK] name=B | value=16:9 | src=user | ev=卡片勾选「① 16:9 横屏」 | ts=YYYY-MM-DDTHH:MM
-[LOCK] name=C | value=①离线看板 | src=user | ev=卡片勾选「① 离线看板」 | ts=YYYY-MM-DDTHH:MM
-[LOCK] name=D | value=②换机位硬切 | src=user | ev=卡片勾选「② 换机位硬切」 | ts=YYYY-MM-DDTHH:MM
+[LOCK] name=D | value=①换机位硬切 | src=user | ev=卡片勾选「① 换机位硬切（首选推荐）」 | ts=YYYY-MM-DDTHH:MM
 [LOCK] name=板式 | value=①16:9 四格纯图板 | src=user | ev=卡片勾选「① 16:9 四格纯图板」 | ts=YYYY-MM-DDTHH:MM
-[LOCK] name=场景方案 | value=①双图方案C+（模板图+白模图） | src=user | ev=卡片勾选「① 双图方案 C+」 | ts=YYYY-MM-DDTHH:MM
-[LOCK] name=I | value=真人实拍+诺兰向·T7 | src=user | ev=卡片勾选「C 诺兰向」+Step4「不叠加」 | ts=YYYY-MM-DDTHH:MM
+[LOCK] name=场景方案 | value=②五宫格加白模图（双图分开） | src=user | ev=卡片勾选「② 五宫格场景图 + 3D 彩棋白模图」 | ts=YYYY-MM-DDTHH:MM
+[LOCK] name=故事板 | value=①需要（黑白铅笔素描故事板） | src=user | ev=卡片勾选「① 需要（黑白铅笔素描风）」 | ts=YYYY-MM-DDTHH:MM
+[LOCK] name=I | value=13·都市冷暖电影感 | src=user | ev=卡片勾选「13 都市冷暖电影感」 | ts=YYYY-MM-DDTHH:MM
 <!-- LOCK-LEDGER:END -->"""
 
 
@@ -132,7 +134,7 @@ def audit_text(text, multi_segment=False):
             fails.append("L7 锁项重复：`%s` 出现两次以上（后写覆盖前写 = 静默改锁）" % nm)
         seen[nm] = seen.get(nm, 0) + 1
 
-    need = list(REQUIRED) + ([REQUIRED_MULTI] if multi_segment else [])
+    need = list(REQUIRED) + ([REQUIRED_MULTI] if multi_segment else [])  # V9.0.0: 多段任务恢复 D 段缝二选一必填校验
     for canonical, aliases in need:
         hit = None
         for r in rows:
@@ -179,9 +181,9 @@ def audit_text(text, multi_segment=False):
 
         # L6 值域（A/B 兼容带选项前缀或型号全名写法，但严禁同时出现两个值）
         if canonical == "A":
-            a_hits = re.findall(r"(?<!\d)(2\.5|2\.0)(?!\d)", val)
+            a_hits = re.findall(r"(?<!\d)(2\.6|2\.5|2\.0)(?!\d)", val)
             if len(set(a_hits)) != 1:
-                fails.append("L6 `A` 值非法（value=%s）：只允许唯一指定 2.5 或 2.0" % val)
+                fails.append("L6 `A` 值非法（value=%s）：只允许唯一指定 2.6、2.5 或 2.0" % val)
         elif canonical == "B":
             b_hits = re.findall(r"(16:9|9:16|21:9)", val)
             if len(set(b_hits)) != 1:
@@ -191,15 +193,26 @@ def audit_text(text, multi_segment=False):
             octa = "八格" in val
             if quad == octa:
                 fails.append("L6 `板式` 值非法（value=%s）：四格/八格必须二选一（互斥铁律）" % val)
+        elif canonical == "市场":
+            dom = any(k in val for k in ("国内", "domestic"))
+            ovs = any(k in val for k in ("海外", "overseas", "出海"))
+            if dom == ovs:
+                fails.append("L6 `市场` 值非法（value=%s）：①国内精品 / ②海外发行 必须二选一（互斥铁律）" % val)
+        elif canonical == "故事板":
+            no_sb = any(k in val for k in ("不需要", "暂不", "不出", "②"))
+            yes_sb = any(k in val for k in ("需要", "线稿", "素描", "①")) and not no_sb
+            if yes_sb == no_sb:
+                fails.append("L6 `故事板` 值非法（value=%s）：①需要（黑白铅笔素描故事板） / ②暂不需要 必须二选一（互斥铁律）" % val)
         elif canonical == "场景方案":
-            has_c2 = any(k in val for k in ("二合一", "C++", "c++", "单张实景"))
-            has_c1 = any(k in val for k in ("双图", "C+", "c+", "模板图", "白模", "五视图")) and not any(k in val for k in ("C++", "c++"))
-            both = has_c2 and any(k in val for k in ("双图", "模板图"))
-            if both or (not has_c1 and not has_c2):
-                fails.append("L6 `场景方案` 值非法（value=%s）：①双图方案C+ / ②二合一方案C++ 必须二选一（互斥铁律）" % val)
-        elif canonical == "C":
-            if not any(k in val for k in ("看板", "md", "MD", "两者")):
-                fails.append("L6 `C` 值非法（value=%s）：须含 看板/md/两者" % val)
+            has_opt3 = any(k in val for k in ("融合", "二合一", "C++", "c++", "单张实景"))
+            has_opt2 = (any(k in val for k in ("加白模", "+白模", "+ 3D", "双图", "C+", "c+", "模板图+白模"))
+                        and not has_opt3)
+            has_opt1 = (any(k in val for k in ("正常场景", "单场景", "不带白模", "纯场景", "纯五视图", "方案A"))
+                        and not has_opt2 and not has_opt3)
+            matched = int(has_opt1) + int(has_opt2) + int(has_opt3)
+            conflict = (has_opt3 and any(k in val for k in ("双图", "不带白模"))) or (has_opt2 and "不带白模" in val)
+            if conflict or matched != 1:
+                fails.append("L6 `场景方案` 值非法（value=%s）：①正常单场景图（单张16:9无五宫格无白模） / ②五宫格加白模图（双图分开） / ③五宫格与白模融合图（单图） 必须三选一（互斥铁律）" % val)
         elif canonical == "D":
             if not re.search(r"[①②③④]", val) and not any(k in val for k in ("定格", "硬切", "空镜", "转场")):
                 fails.append("L6 `D` 值非法（value=%s）：须为四选项之一" % val)

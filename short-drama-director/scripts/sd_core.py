@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-sd_core.py · 漫剧老李 V8.2.0-SLIM 套装唯一公共解析内核与跨阶段状态台账引擎
+sd_core.py · 漫剧老李 V9.0.0 套装唯一公共解析内核与跨阶段状态台账引擎
 定位：
   1. 终结「多脚本各自写正则导致修A漏B」——统一提供 TIME_RE、SHOT_TAG_RE、模型时长与字数契约、
      镜行解析 parse_shots()、时间轴解析 parse_time_ranges()、镜行头提取 extract_shot_head()。
@@ -18,8 +18,8 @@ import re
 import sys
 
 # ---- 模型契约唯一常量（与 references/model-adapters.md §5 同源）----
-MODEL_LIMITS = {"2.5": 30, "2.0": 15}
-WORD_LIMITS = {"2.5": (3600, 4000), "2.0": (2900, 3000)}
+MODEL_LIMITS = {"2.6": 45, "2.5": 30, "2.0": 15}
+WORD_LIMITS = {"2.6": (4800, 5500), "2.5": (3600, 4000), "2.0": (2900, 3000)}
 SEVEN_SEGMENTS = (
     "【画幅风格】",
     "【场景资产】",
@@ -223,6 +223,24 @@ def default_project_state():
                         "no": 3,
                         "start": 9,
                         "end": 14,
+                        "spec": "近景 · 85mm · 侧45度 · 缓推",
+                        "action": "@陈枭 甩手震开小臂酸麻，顺势将指间金丝眼镜收入西装内袋，冷眼扫向 @林风 脚下水洼",
+                        "sound": "[SFX: 布料摩挲声与皮鞋碾水声]",
+                        "dialogue": "无",
+                    },
+                    {
+                        "no": 4,
+                        "start": 14,
+                        "end": 19,
+                        "spec": "中近景 · 50mm · 微俯 · 缓慢横移",
+                        "action": "@林风 上步逼近半尺，左手稳稳按住腰侧旧怀表，肩背紧绷蓄势，目光锁定 @陈枭 咽喉",
+                        "sound": "[SFX: 军靴踏地沉响与金属扣轻碰声]",
+                        "dialogue": '【林风（压低声线·冷硬）：“把东西交出来，别逼我动手。”】',
+                    },
+                    {
+                        "no": 5,
+                        "start": 19,
+                        "end": 25,
                         "spec": "全景 · 35mm · 略仰 · 缓慢拉远",
                         "action": "@林风 收拳沉肩稳住重心，@陈枭 垂臂立于铁门前呼吸微促，两人隔着水泥走廊对峙",
                         "sound": "[SFX: 粗重呼吸声与走廊回音]",
@@ -315,7 +333,7 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="漫剧老李 V8.2.0-SLIM 公共解析内核与状态台账工具")
+    ap = argparse.ArgumentParser(description="漫剧老李 V9.0.0 公共解析内核与状态台账工具")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--init-state", metavar="JSON_PATH", help="生成标准 project_state.json 模板")
     args = ap.parse_args()

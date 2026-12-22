@@ -4,7 +4,7 @@
 compile_feed.py · P4 投喂提示词自动装配编译器（AI 写戏 · 脚本封装）
 设计动机：
   在 P4 阶段让大模型手工拼装七段式，极易漏写「Voice 声线锁」「年龄锚/三件套」「CHAR_STATE 偏离替换语」
-  「末镜末 1 秒定格收束句」或「M1 素材接线单」。
+  「末镜接口余量 0.5s（D锁①） / 末 0.5s 稳停定格（D锁②）」或「M1 素材接线单」。
   本编译器读取 project_state.json，自动将结构化分镜编译为 100% 符合 C1~C30 与六道闸门的七段式投喂稿。
 用法：
   python3 scripts/compile_feed.py --state project_state.json [--out feed.md]
@@ -100,8 +100,8 @@ def compile_project_to_feed(state):
     aspect = locks.get("aspect")
     model = locks.get("model")
     seam = str(locks.get("seam", ""))
-    if model not in ("2.0", "2.5"):
-        raise ValueError("编译器仅支持显式锁定 model=2.0/2.5")
+    if model not in ("2.0", "2.5", "2.6"):
+        raise ValueError("编译器仅支持显式锁定 model=2.0/2.5/2.6")
     if not aspect or not re.fullmatch(r"[1-9]\d*[:：][1-9]\d*", str(aspect)):
         raise ValueError("必须显式锁定有效 aspect，例如 16:9")
     if seam not in ("1", "2", "3", "4"):
@@ -221,12 +221,15 @@ def compile_project_to_feed(state):
             opt_lock = sh.get("optics_and_camera_lock", "").strip("。； ")
             if opt_lock and opt_lock not in act:
                 act += f"；{opt_lock}"
-            # 末镜自动注入「前置 0.5 秒收束窗 + 末 1 秒整秒硬定格」标准句
-            if seam == "1" and s_i == len(shots) - 1 and "定格" not in act and "空镜" not in act:
-                settle_t = max(st_t, ed_t - 1.5)
-                act += f"；第 {settle_t:g} 秒起运动收束，末 1 秒全体人物保持姿态与站位、动作完全静止、画面定格"
+            # 末镜按 D 锁收口：D锁①换机位硬切直接演满到末帧硬切（严禁写 0.5s 接口余量或定格防拖慢僵直）；仅 D锁②写末 0.5s 稳停定格
+            if s_i == len(shots) - 1 and "空镜" not in act:
+                if seam == "2" and "定格" not in act and "稳停" not in act:
+                    settle_t = max(st_t, ed_t - 1.0)
+                    act += f"；第 {settle_t:g} 秒起运动收束，末 0.5 秒全体人物保持姿态与站位、动作完全稳停定格"
             snd = sh.get("sound", "环境音").rstrip("。 ")
             dlg = sh.get("dialogue", "无").rstrip("。 ")
+            if dlg.startswith("【") and dlg.endswith("】"):
+                dlg = dlg[1:-1].strip()
             shot_lines.append(f"{t_str} [镜头{no}] {spec}。{act}。声音：{snd}。台词：{dlg}。")
 
         sfx_sum = seg.get("sfx_summary", "自然环境音，对白清晰置顶")
@@ -302,6 +305,10 @@ def self_test():
     _seg2["seg_id"] = "段2"
     _seg2["bridge"] = "承接上段末镜；本例为同场示例，实际尾帧待生成后核验。"
     _seg2["shots"][0]["spec"] = "全景 · 35mm · 略仰 · 缓拉"   # 与段1 末镜同景别，排除 C18m 干扰
+    # ★ 2026-12-09：样例原为「整段深拷贝」，段末与下段首镜天然同人开口，
+    #   会被 C1b-CROSS-SEG-SAME 判成「同人硬接」——那是样例构造出的假阳性，
+    #   不是真实两段稿的形态。改为下段首镜换对手方开口，样例回归「合法两段稿」语义。
+    _seg2["shots"][0]["dialogue"] = "陈枭（冷声·克制）：“表，我戴了三年。”"
     st["segments"] = [st["segments"][0], _seg2]
     feed_md = compile_project_to_feed(st)
 
@@ -362,7 +369,7 @@ def self_test():
 
 
 def build_g7_mount_table(segments_meta):
-    """V8.2.0-SLIM：为多段投喂稿自动生成《逐段参考图挂载表》（G7-MOUNT）"""
+    """V9.0.0：为多段投喂稿自动生成《逐段参考图挂载表》（G7-MOUNT）"""
     if not segments_meta:
         return ""
     lines = [
@@ -379,7 +386,7 @@ def build_g7_mount_table(segments_meta):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="漫剧老李 V8.2.0-SLIM P4 投喂自动装配编译器")
+    ap = argparse.ArgumentParser(description="漫剧老李 V9.0.0 P4 投喂自动装配编译器")
     ap.add_argument("--state", help="project_state.json 路径")
     ap.add_argument("--out", help="输出投喂稿 .md 路径（不指定则打印到标准输出）")
     ap.add_argument("--self-test", action="store_true")

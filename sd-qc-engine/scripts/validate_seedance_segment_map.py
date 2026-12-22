@@ -88,10 +88,12 @@ def validate(data):
         errors.append("payload.target_profile must be an object")
     else:
         pname = profile.get("name")
-        if pname in ("SEEDANCE_2_5", "SEEDANCE_2.5"):
+        if pname in ("SEEDANCE_2_6", "SEEDANCE_2.6"):
+            max_allowed = 45
+        elif pname in ("SEEDANCE_2_5", "SEEDANCE_2.5"):
             max_allowed = 30
         elif pname != "SEEDANCE_2":
-            errors.append("payload.target_profile.name must be SEEDANCE_2 or SEEDANCE_2_5")
+            errors.append("payload.target_profile.name must be SEEDANCE_2, SEEDANCE_2_5 or SEEDANCE_2_6")
         maximum = profile.get("max_segment_seconds")
         if not isinstance(maximum, (int, float)) or maximum <= 0 or maximum > max_allowed:
             errors.append(f"payload.target_profile.max_segment_seconds must be > 0 and <= {max_allowed}")

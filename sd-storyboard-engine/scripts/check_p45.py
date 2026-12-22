@@ -33,7 +33,7 @@ import os
 import re
 import sys
 
-SEG_RE = re.compile(r"^#{1,6}\s*\**\s*段\s*(\d+)", re.M)
+SEG_RE = re.compile(r"^#{1,6}\s*\**\s*(?:段\s*(\d+)|第\s*(\d+)\s*段)", re.M)
 PANEL_RE = re.compile(r"第\s*(\d+)\s*格\s*[：:]\s*(.*)")
 GRID_DECL_RE = re.compile(r"故事板提示词[^\n]*?[（(]\s*(\d+)\s*格\s*[）)]")
 
@@ -83,7 +83,7 @@ def split_segments(text):
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
         body = text[start:end]
         heading = body.splitlines()[0] if body.splitlines() else ""
-        out.append((int(match.group(1)), heading, body))
+        out.append((int(match.group(1) or match.group(2)), heading, body))
     return out
 
 

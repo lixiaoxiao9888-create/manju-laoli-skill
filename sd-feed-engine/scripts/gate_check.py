@@ -2,7 +2,7 @@
 """
 gate_check.py · 投喂层闸门校验器（P14 判据级去重版）
 
-用法：python gate_check.py <投喂稿.md> [--model 2.5|2.0] [--assets N] [--mode M0|M1|M2|auto]
+用法：python gate_check.py <投喂稿.md> [--model 2.6|2.5|2.0] [--assets N] [--mode M0|M1|M2|auto]
                           [--tol 0.8] [--syntax auto|on|off] [--aspect 16:9]
 设计依据：sd-feed-engine/references/feed-mode-and-gates.md §二（闸门分工表）
 
@@ -19,9 +19,9 @@ gate_check.py · 投喂层闸门校验器（P14 判据级去重版）
     闸门0  【】配对闭合 + 镜号连续性（C7 只管七段缺栏、C11 只管接续状态残留，**都不管这两项**）
     闸门1  节奏档位     长段只有 1~2 镜（C1b 管段长区间、C2 管镜数下限，均不等价）
     闸门2  台词时长     字数÷语速+停顿 vs 镜长（语速档解算，C16 系只管语气位有无/质量）
-    闸门3  段级字数     单段 2.0 ≤2900/3000、2.5 ≤3600/4000（C4 是**篇级** 6000 字符兜底）
+    闸门3  段级字数     单段 2.0 ≤2900/3000、2.5 ≤3600/4000、2.6 ≤4800/5500（C4 是**篇级**字符兜底）
     闸门4  交接话术     「以下是/希望对你有帮助」类 AI 对话残余 + 代码框内外参数位置
-    闸门5  图片上限     单段引用图号数按模型分档（2.5→30 / 2.0→9）
+    闸门5  图片上限     单段引用图号数按模型分档（2.6→50 / 2.5→30 / 2.0→9）
     闸门6A 图号越库     稿内图号 ∉ 项目资产库图数
     闸门6B 素材形态     M0/M1/M2 声明一致性 + 接线单双向一致 + 虚假核验断言
 
@@ -60,7 +60,7 @@ PAUSE = [('，', 0.2), ('、', 0.2), ('。', 0.4), ('？', 0.4), ('！', 0.4), (
 #   平台侧多锚点上传 3~4 张资产图可跑通 → 机检暂取保守值 9，避免既压死实测工作流又放过滥用。
 # 权威 = sd-feed-engine/references/feed-mode-and-gates.md 闸门5 与
 #        short-drama-director/references/asset-delivery-modes.md 数量上限段。
-IMG_LIMIT_BY_MODEL = {'2.5': 30, '2.0': 9, 'jimeng': 9}
+IMG_LIMIT_BY_MODEL = {'2.6': 50, '2.5': 30, '2.0': 9, 'jimeng': 9}
 IMG_LIMIT_DEFAULT = 9
 
 
@@ -148,9 +148,14 @@ def parse_lines(body):
     out = []
     # 修正：引号定界改非贪婪 `(.*?)"】` —— 台词内嵌引号（如「先认一句"我做得够好了"」）
     # 会把旧的 `[^"]*` 截断或整句漏检（静默失检）。新式以「"】」为唯一收尾锚点。
-    pattern = r'【([^【】（(:：\n]+?)(?:[（(]([^）)\n]*)[）)])?\s*[:：]\s*["“](.*?)["”]\s*】'
-    for m in re.finditer(pattern, body):
+    # 兼容新标准无【】写法（台词：@角色（语气）：“……”）与旧【】写法
+    pattern_br = r'【([^【】（(:：\n]+?)(?:[（(]([^）)\n]*)[）)])?\s*[:：]\s*["“](.*?)["”]\s*】'
+    for m in re.finditer(pattern_br, body):
         out.append((m.group(1).strip(), (m.group(2) or '').strip(), m.group(3), m.group(0)))
+    if not out:
+        pattern_plain = r'台词[：:]\s*(?!无(?:[。\s]|$))([^【】（(:：\n]+?)(?:[（(]([^）)\n]*)[）)])?\s*[:：]\s*["“]([^"”\n]+)["”]'
+        for m in re.finditer(pattern_plain, body):
+            out.append((m.group(1).strip(), (m.group(2) or '').strip(), m.group(3), m.group(0)))
     return out
 
 
@@ -225,7 +230,7 @@ def check_asset_mode(text, mode_arg, fails, warns):
 
 def speech_seconds(line, tone):
     """估算台词秒数 → (最快可行, 最慢舒适, 字数, lo, hi)
-    need_fast = n/hi + pause  ← ★判定基准（V7.3.0：hi 通常 = 7 字/秒）
+    need_fast = n/hi + pause  ← ★判定基准（V9.0.0：hi 通常 = 7 字/秒）
     need_slow = n/lo + pause  ← 舒适参考
     """
     lo, hi = SPEED_DEFAULT[0], SPEED_DEFAULT[1]
@@ -290,13 +295,13 @@ def main():
     ap.add_argument('--model', default='2.5')
     ap.add_argument('--assets', type=int, default=9, help='项目资产库总图数')
     ap.add_argument('--img-limit', type=int, default=0, dest='img_limit',
-                    help='闸门5 单组图片上限手动覆盖（0=按 --model 分档：2.5→30 / 2.0→9 ）。'
+                    help='闸门5 单组图片上限手动覆盖（0=按 --model 分档：2.6→50 / 2.5→30 / 2.0→9 ）。'
                          '2026-10-17 新增：原实现写死 9，不读模型')
     ap.add_argument('--mode', default='auto', choices=['auto', 'M0', 'M1', 'M2', 'm0', 'm1', 'm2'],
-                    help='素材形态（V7.3.0）：auto=按交付稿首行「素材形态：Mx」声明判定，'
+                    help='素材形态（V9.0.0）：auto=按交付稿首行「素材形态：Mx」声明判定，'
                          '未声明时按默认 M1 并告警。权威 = references/asset-delivery-modes.md')
     ap.add_argument('--tol', type=float, default=0.8,
-                    help='闸门2 判定容差(s)：V7.3.0 以最快档 7 字/秒为判定基准，'
+                    help='闸门2 判定容差(s)：V9.0.0 以最快档 7 字/秒为判定基准，'
                          '仅当「字数÷7 + 停顿 > 镜长 + tol」才判真念不完。默认 0.8')
     ap.add_argument('--syntax', default='auto', choices=['auto', 'on', 'off'],
                     help='P14 判据级去重：auto=检测到总控机检引擎就一次性拉取 C 系判据'
@@ -322,8 +327,8 @@ def main():
     warns, fails, infos = [], [], []
     mode = check_asset_mode(text, a.mode, fails, warns)
 
-    print(f'投喂单元：{len(units)} 段  |  闸门2 判定基准：最快档 7 字/秒（V7.3.0）'
-          f'  |  素材形态：{mode}（闸门6B · V7.3.0）\n')
+    print(f'投喂单元：{len(units)} 段  |  闸门2 判定基准：最快档 7 字/秒（V9.0.0）'
+          f'  |  素材形态：{mode}（闸门6B · V9.0.0）\n')
 
     # ---- 闸门 0 · 结构完整性（P14 逐条核对后的保留项）----
     #   ⚠️ 去重必须逐条核对，不能按名字匹配：本节四项经实查，
@@ -384,7 +389,7 @@ def main():
                              f'标准档需 {mid:.1f}s，可用 {budget}s → 需快念（非缺陷）')
 
         # 闸门3 字数（★ 2026-10-13：按模型分档 —— 2.5 可吃更长提示词）
-        w_soft, w_hard = (3600, 4000) if a.model == '2.5' else (2900, 3000)
+        w_soft, w_hard = (4800, 5500) if a.model == '2.6' else ((3600, 4000) if a.model == '2.5' else (2900, 3000))
         if chars > w_hard:
             fails.append(f'闸门3 段{ui}：字数 {chars} > {w_hard}（model={a.model} 硬上限），必须压缩')
         elif chars > w_soft:
@@ -409,8 +414,8 @@ def main():
         over, img_lim = img_gate_check(len(figs), a.model, a.img_limit)
         if over:
             fails.append(f'闸门5 段{ui}：单段引用 {len(figs)} 个图号 > {img_lim}（model={a.model} 上限）')
-        elif len(figs) > 9 and a.model == '2.5':
-            infos.append(f'闸门5 段{ui}：单段引用 {len(figs)} 个图号（2.5 上限 {img_lim}，合规）'
+        elif len(figs) > 9 and a.model in ('2.5', '2.6'):
+            infos.append(f'闸门5 段{ui}：单段引用 {len(figs)} 个图号（{a.model} 上限 {img_lim}，合规）'
                          f'——超过 9 张时请确认每张都有明确职责，多余图位会稀释一致性')
 
         # 闸门6A 编号一致性（图号是否在资产库范围内）
@@ -473,7 +478,7 @@ def _find_engine():
 
 
 def check_g7_g8_v76(text, units=None):
-    """V8.2.0-SLIM-rev4 逐段空间交接硬检：
+    """V9.0.0-rev4 逐段空间交接硬检：
     - G7-MOUNT / G7-PENDING：多段稿挂载表 WARN 提醒
     - G8-HANDOFF（段2+ 硬阻断 FAIL）：多段稿自第 2 段起，每段必须自带跨段空间交接卡（机位侧= / 固定可见锚= / 世界坐标）
     - G8-ANCHOR-REPEAT（段2+ 硬阻断 FAIL）：多段稿自第 2 段起，【场景资产】或【站位声明】必须复述房间物理锚点（C17i），防模型重排房间
@@ -510,9 +515,9 @@ def check_g7_g8_v76(text, units=None):
                 if not anchor_pat.search(spatial_val):
                     fails.append(f"G8-ANCHOR-REPEAT 段{idx}：第{idx}段【场景资产/站位声明】未复述房间物理坐标或固定家具锚点（C17i）")
                 is_c_plus = ("母版" in sc_val and "站位参考" in sc_val)
-                is_c_2in1 = ("二合一" in sc_val and ("站位" in sc_val or "替换" in sc_val))
+                is_c_2in1 = (("融合" in sc_val or "二合一" in sc_val) and ("站位" in sc_val or "替换" in sc_val))
                 if ("白模" in sc_val or "轴测" in sc_val) and not (is_c_plus or is_c_2in1):
-                    fails.append(f"G8-SCHEME-C 段{idx}：方案C+/C++【场景资产】须明确写清分工：双图C+写明 @场景母版 + 站位参考图 @白模；二合一C++写明 二合一参考图 @实景等轴测站位图")
+                    fails.append(f"G8-SCHEME-C 段{idx}：带白模/融合图时【场景资产】须明确写清分工：双图分开写明 @场景母版 + 站位参考图 @白模；融合单图写明 融合参考图 @实景等轴测站位图")
     else:
         if "机位侧=" not in text and "固定可见锚=" not in text:
             warns.append("G8-HANDOFF 多段投喂稿建议在【站位声明】末行补齐跨段空间交接卡（机位侧=/固定可见锚=）")

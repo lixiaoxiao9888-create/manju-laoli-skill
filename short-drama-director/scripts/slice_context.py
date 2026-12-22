@@ -5,7 +5,7 @@ slice_context.py · 动态原文切片器（Phase Context Slicer · 非手写摘
 设计动机：
   全包 140 份 Markdown 合计 2.46MB。若一次性塞进上下文，大模型必然发生「中间注意力坍塌（Lost in the Middle）」。
   而此前删除「运行态微核 agent-system-core.md」是因为手写摘要不随原文同步。
-  本脚本直接从**权威原文**按「当前阶段 P0~P5 + 打戏档 R1~R3 + 模型版本 2.5/2.0 + 素材形态 M0~M2」
+  本脚本直接从**权威原文**按「当前阶段 P0~P5 + 打戏档 R1~R3 + 模型版本 2.6/2.5/2.0 + 素材形态 M0~M2」
   动态解析必读文件，以完整章节分页输出原文与 coverage/未加载范围；不预填已读回执。
 用法：
   python3 scripts/slice_context.py --stage P3 --combat R1 --model 2.5 --mode M1
@@ -299,10 +299,10 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="漫剧老李 V8.2.0-SLIM 动态原文切片器")
+    ap = argparse.ArgumentParser(description="漫剧老李 V9.0.0 动态原文切片器")
     ap.add_argument("--stage", default="P3", choices=["P0", "P1", "P2", "P3", "P4", "P5", "p0", "p1", "p2", "p3", "p4", "p5"])
     ap.add_argument("--combat", default="none", choices=["none", "R1", "R2", "R3", "r1", "r2", "r3"])
-    ap.add_argument("--model", default="2.5", choices=["2.5", "2.0"])
+    ap.add_argument("--model", default="2.5", choices=["2.6", "2.5", "2.0"])
     ap.add_argument("--mode", default="M1", choices=["M0", "M1", "M2"])
     ap.add_argument("--lines", type=int, default=40, help="每文件每页软行数预算；完整章节可超限，不截断")
     ap.add_argument("--page", type=int, default=1, help="读取第 N 页；不自动累计已读状态")

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""漫剧老李 AIGC 全流程 Skill · 统一阶段门禁入口 (run_stage.py · V8.2.0-SLIM-rev4)
+"""漫剧老李 AIGC 全流程 Skill · 统一阶段门禁入口 (run_stage.py · V9.0.0-rev4)
 
 将分散在各引擎的阶段检查收口为单入口，避免长流程中漏跑某一环：
     python run_stage.py --stage P0  <00_立项包.md> [--multi-segment]
+    python run_stage.py --stage P1  <01_剧本.md> [--market domestic|overseas]
     python run_stage.py --stage P2  <02_资产交付.md>
-    python run_stage.py --stage P4  <05_项目主档.md> [--model 2.5|2.0] [--aspect 16:9|9:16|21:9] [--board]
+    python run_stage.py --stage P4  <05_项目主档.md> [--model 2.6|2.5|2.0] [--aspect 16:9|9:16|21:9] [--board]
     python run_stage.py --stage P45 <预演故事板.md>
     python run_stage.py --self-test
 """
@@ -18,11 +19,13 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 
 SCRIPTS = {
     "check_locks": os.path.join(ROOT, "short-drama-director/scripts/check_locks.py"),
+    "validate_episode": os.path.join(ROOT, "sd-script-engine/scripts/validate_episode.py"),
     "check_asset_blocks": os.path.join(ROOT, "short-drama-director/scripts/check_asset_blocks.py"),
     "gate_check": os.path.join(ROOT, "sd-feed-engine/scripts/gate_check.py"),
     "audit_contract": os.path.join(ROOT, "short-drama-director/scripts/audit_contract.py"),
     "check_p45": os.path.join(ROOT, "sd-storyboard-engine/scripts/check_p45.py"),
     "build_board_lite": os.path.join(ROOT, "short-drama-director/scripts/build_board_lite.py"),
+    "board_studio": os.path.join(ROOT, "short-drama-director/scripts/board_studio.py"),
 }
 
 
@@ -47,12 +50,14 @@ def self_test():
 
 def main():
     ap = argparse.ArgumentParser(description="漫剧老李 Skill 统一阶段门禁入口")
-    ap.add_argument("--stage", choices=["P0", "P2", "P4", "P45"], help="目标阶段")
+    ap.add_argument("--stage", choices=["P0", "P1", "P2", "P4", "P45"], help="目标阶段")
     ap.add_argument("file", nargs="?", help="待检查的 Markdown 文件路径")
     ap.add_argument("--multi-segment", action="store_true", help="P0 多段任务（追加 D 锁必填）")
-    ap.add_argument("--model", default="2.5", choices=["2.5", "2.0"], help="P4 模型版本")
+    ap.add_argument("--market", default="domestic", choices=["domestic", "overseas"], help="P1 发行市场合规轨（默认 domestic 国内精品 12.1 全量合规）")
+    ap.add_argument("--model", default="2.5", choices=["2.6", "2.5", "2.0"], help="P4 模型版本")
     ap.add_argument("--aspect", default="16:9", help="P4 成片画幅")
-    ap.add_argument("--board", action="store_true", help="P4 门禁通过后自动编译离线看板 HTML")
+    ap.add_argument("--no-board", action="store_true", help="跳过自动编译侧边栏直开预览 HTML")
+    ap.add_argument("--no-bundle", action="store_true", help="跳过自动打包《本地迷你工作台.zip》")
     ap.add_argument("--self-test", action="store_true", help="自检脚本接线完整性")
     args = ap.parse_args()
 
@@ -73,6 +78,9 @@ def main():
         if args.multi_segment:
             cmd.append("--multi-segment")
         ok = _run("P0 锁凭证硬检 (check_locks.py)", cmd)
+    elif args.stage == "P1":
+        ok = _run(f"P1 剧本 12.1 合规与可拍性机检 (validate_episode.py --market {args.market})",
+                  [sys.executable, SCRIPTS["validate_episode"], args.file, "--market", args.market])
     elif args.stage == "P2":
         ok = _run("P2 资产块结构机检 (check_asset_blocks.py)",
                   [sys.executable, SCRIPTS["check_asset_blocks"], args.file])
@@ -86,10 +94,35 @@ def main():
         ok2 = _run("P4 交付契约核销 (audit_contract.py)",
                    [sys.executable, SCRIPTS["audit_contract"], args.file])
         ok = ok1 and ok2
-        if ok and args.board:
+        if ok and not args.no_bundle:
+            # 迷你工作台衔接硬核验：若主档含图号/资产引用且未声明资产另册，解析出「资产 0 项」即拦截告警
+            _chk = subprocess.run(
+                [sys.executable, SCRIPTS["board_studio"], args.file, "--check"],
+                capture_output=True, text=True
+            )
+            print(_chk.stdout.strip())
+            if _chk.returncode != 0:
+                print(f"[-] FAILED: 迷你工作台解析预检未通过 ({_chk.stderr.strip()})")
+                ok = False
+            else:
+                _md_txt = open(args.file, "r", encoding="utf-8", errors="ignore").read()
+                _has_ref = ("图1" in _md_txt or "@SCN-" in _md_txt or "@CHR-" in _md_txt)
+                _has_sidecar = ("资产另册：" in _md_txt or "资产另册:" in _md_txt)
+                if _has_ref and not _has_sidecar and "资产 0 项" in _chk.stdout:
+                    print("[!] WARN: 主档含资产引用但迷你工作台解析为「资产 0 项」——请用 `## P2 · 资产清单` 与 `## P2.5 · 资产出图提示词`（`### @编码 · 名称`）组织主档，避免工作台资产栏空白！")
+            if ok:
+                ok = _run("P4 本地可运行迷你工作台打包 (board_studio.py --export-bundle)",
+                          [sys.executable, SCRIPTS["board_studio"], args.file, "--export-bundle"])
+        if ok and not args.no_board:
             ok = _run("P4 离线看板编译 (build_board_lite.py)",
-                      [sys.executable, SCRIPTS["build_board_lite"], args.file])
+                      [sys.executable, SCRIPTS["build_board_lite"], args.file, "--model", args.model])
 
+    if args.stage == "P4" and ok:
+        print(
+            "\n[NEXT_STEP_REQUIRED] P4 交付已就绪！严禁只给压缩包就结束，请向用户弹出二选一选项：\n"
+            f"  ① 打开「迷你工作台」（推荐·一站式出图/生视频/导剪映）：本地环境运行 `python3 short-drama-director/scripts/board_studio.py \"{args.file}\"` 启动浏览器；网页端引导下载《项目_本地迷你工作台.zip》解压后双击 `一键启动工作台.bat`（Win）或 `一键启动工作台.command`（Mac）。\n"
+            "  ② 只要纯 Markdown 文档（.md）：直接交付本集主档供手工复制使用。"
+        )
     print(f"\n=== 阶段 {args.stage} 总结论：{'PASSED' if ok else 'FAILED'} ===")
     return 0 if ok else 1
 

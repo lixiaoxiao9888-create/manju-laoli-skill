@@ -1,4 +1,6 @@
 # 空间顶视图与机位调度图规范 (Spatial Top-View & Camera Blocking Ledger)
+> ℹ️ **V9.0.0 归属与从属声明**：本文件为空间站位体系的细分工具/台账格式参考；**段内站位决策唯一权威见 `short-drama-director/references/blocking-direction.md`**，**跨段衔接唯一权威见 `short-drama-director/references/segment-splicing.md`**，口径冲突时以两份主权威为准。
+
 
 本规范用于通过 2D 俯视平面坐标与机位网格（如 2x2 四图合一），精确锁定演员空间站位、视线方向、运动轨迹与机位编号（CAM1~CAM4），彻底解决 AI 视频生成中的跳轴（180° 轴线违规）与空间穿帮问题。
 

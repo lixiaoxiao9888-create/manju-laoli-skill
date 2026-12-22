@@ -121,8 +121,8 @@ import py_compile
 import subprocess
 import warnings
 
-VERSION = "8.2.0-SLIM"
-EXPECTED_REFS = 53   # 递归计数（40 份顶层规则库 + style-bible 8 份）。⚠️ 注意：SKILL.md 对外统一声明「49 份规则库」（递归口径）。2026-10-22 新增 blooper-prevention-playbook.md（成片穿帮防治军规）后由 50 升至 51；2026-10-24 新增 crowd-behavior-direction.md 升到 52；2026-11-03 P13 剥离 H3 支线（h3-adapter.md 独立成包）回落至 51。
+VERSION = "9.0.0"
+EXPECTED_REFS = 55   # 递归计数（40 份顶层规则库 + style-bible 8 份）。⚠️ 注意：SKILL.md 对外统一声明「49 份规则库」（递归口径）。2026-10-22 新增 blooper-prevention-playbook.md（成片穿帮防治军规）后由 50 升至 51；2026-10-24 新增 crowd-behavior-direction.md 升到 52；2026-11-03 P13 剥离 H3 支线（h3-adapter.md 独立成包）回落至 51。
 SUB_SKILLS = [
     "sd-decision-engine", "sd-recon-engine", "sd-script-engine",
     "sd-asset-engine", "sd-storyboard-engine", "sd-combat-engine", "sd-xuanhuan-engine",
@@ -347,7 +347,7 @@ _ban = [l for l in "\n".join(read(p) for p in scan_rule_docs()).splitlines()
 check("③ 禁用「八段式/六栏/九栏」别名（禁令声明行除外）", not _ban, "; ".join(_ban[:3]))
 ma = read(os.path.join(refs_dir, "model-adapters.md"))
 check("③ 七段式唯一命名 + 【接续状态】废止口径（model-adapters §5）",
-      "「七段式」为唯一命名" in ma and "【接续状态】尾行已于 2026-10-09 废止" in ma)
+      "「七段式」为唯一命名" in ma and "【接续状态】尾行已于" in ma and "废止" in ma)
 
 check("④ spatial-reference-system-V3 带 LEGACY/备查标记",
       "LEGACY" in read(os.path.join(refs_dir, "spatial-reference-system-V3.md")))
@@ -372,8 +372,8 @@ chk = read(chk_path)
 check("⑥ 场景拼接图产物已废止（2026-10-11 用户裁定 · 职能并入母版）",
       "拼接图" not in asl)
 check("⑥ 旧口径「关键区域细节三联」已清零", "细节三联" not in asl)
-check("⑥ 场景双图铁律（母版 → 五宫格 · 按出图顺序）",
-      "场景双图" in chk and "场景母版" in chk and "五宫格" in chk)
+check("⑥ 场景出图铁律（按开场锁 7 三选一 · 母版必出 · 五宫格仅②/③）",
+      "场景出图铁律" in chk and "按开场锁 7 三选一" in chk and "场景母版" in chk and "五宫格" in chk)
 
 # ⑰ 规则自洽门：被废止句式只允许出现在警示语境（规则文档自己过自己的禁令）
 DEAD_PATTERNS = (
@@ -489,7 +489,7 @@ check("SKILL 含〇·1 素材来源锁（与 A/B/C/D 并列）",
       "〇·1 · 素材来源锁定" in skill and "素材来源锁" in skill)
 check("SKILL 含【强制读取清单】（6 阶段必读表）", "强制读取清单" in skill and "P0·1" in skill and "P0·0" not in skill)
 check("SKILL 含 A 锁二选一（2.5 / 2.0）",
-      "模型版本二选一" in skill and "Seedance 2.5 / ② Seedance 2.0" in skill)
+      ("模型版本三选一" in skill or "模型版本二选一" in skill) and "Seedance 2.6" in skill and "Seedance 2.5" in skill and "Seedance 2.0" in skill)
 check("SKILL 已清除单模型旧句「Seedance 2.5 或 Seedance 2.0」二选一残留",
       "Seedance 2.5** 或 **Seedance 2.0" not in skill)
 check("SKILL 含两档运行模式表（严格模式 / 极速模式 · 极速仅软推断〇·1）",
@@ -639,6 +639,12 @@ check("㉕ sd-asset-engine 含 Step 3.8 素材形态判定 + 禁索要图片",
 _sqe = read(os.path.join(PKG, "sd-qc-engine", "SKILL.md"))
 check("㉕ sd-qc-engine 一致性门按形态改判 + 明确「没有图片不属于缺失」",
       "asset-delivery-modes.md" in _sqe and "没有图片" in _sqe)
+
+check("㉕-b 用户口语别名「参考图方案」在位（总控确认卡 + 权威文件 + README）",
+      "参考图方案" in skill and "参考图方案" in _ade and "参考图方案" in read(os.path.join(PKG, "README.md")))
+check("◓15b D 锁编号已统一（① 换机位硬切 首选 / ② 尾帧定格承接）且无旧编号残留",
+      ("**① 换机位硬切（首选推荐" in skill) and ("**② 尾帧定格承接" in skill)
+      and ("① 末帧定格承接" not in skill) and ("**② 换机位硬切" not in skill))
 
 # ------------------------------------------------- [E++] 三项新增域
 section("[E++] 新增域（方言外挂 / 打斗规程）")  # 域命名沿革：V7.3.1 引入，标识保留
@@ -1096,7 +1102,7 @@ check("㊱ 去遗留后零断链（总控/子技能两侧入链点均已改指�
       "残留: " + "; ".join(_dangling))
 check("㊱ 计数口径同步（SKILL 声明 == EXPECTED_REFS · 元规则四）",
       "45 份" not in skill and "36 份" not in skill and "37 份" not in skill
-      and "38 份" not in skill and f"{EXPECTED_REFS} 份规则库" in skill and EXPECTED_REFS == 53)
+      and "38 份" not in skill and f"{EXPECTED_REFS} 份规则库" in skill and EXPECTED_REFS == 55)
 check("㊲ M1 出图提示词配套纪律（asset-delivery-modes §4.4 · 2026-10-09 用户实测退回）",
       "出图提示词配套纪律" in _ade and "全套 P2.5 出图提示词" in _ade
       and "character-portrait-templates.md" in _ade and "scene-grid-template.md" in _ade
@@ -1266,20 +1272,22 @@ section("[E*17] 出稿口径实测修订域（2026-10-12 用户实测 · 三改�
 _main_skill = skill
 _feed_skill = read(os.path.join(PKG, "sd-feed-engine", "SKILL.md"))
 check("㊽ 互锁①：运镜规则已分文戏/打戏档（2026-10-14 废除15s运镜≤2死名额 · 动静随剧情自然发生）",
-      "★ 运镜分档（2026-10-12 用户实测修订 · 文戏 / 打戏分治" in _cam_sys
+      "★ 运镜分档（" in _cam_sys and "文戏 / 打戏分治" in _cam_sys
       and "动静随剧情自然发生" in _cam_sys and "打戏 / 动作段" in _cam_sys)
 check("㊽ 互锁②：旧口径「对话段落不得全程固定」已降级为废止说明（不得仍处生效位）",
       "已随本次修订废止" in _cam_sys and "文戏 / 对话段不适用本条" in _cam_sys)
 check("㊽ 互锁③：总控法则21④ 视线指派已扩写为「单镜 ≥2 人必写视线落点」",
-      "视线指派（★ 2026-10-12 扩写 · 多人同镜硬项）" in _main_skill
+      "视线指派（" in _main_skill and "多人同镜硬项" in _main_skill
       and "视线落点：看向 @某人" in _main_skill)
-check("㊽ 互锁④：投喂引擎画风锁契约已改「常规稿不写段8/段9 · 美学 ≤15/30 字并入画幅风格」",
-      "常规稿不写段8/段9" in _feed_skill
+check("㊽ 互锁④：投喂引擎画风锁契约已升级「24张纯影调美术卡 · 常规稿不写段8 · 彻底取消段9 · 支持手写画风」",
+      "24 张纯影调美术卡" in _feed_skill
+      and "彻底取消段9" in _feed_skill
       and any(x in _feed_skill for x in ("美学短语（≤30 字", "美学短语（≤15 字"))
       and "并入【画幅风格】" in _feed_skill)
-check("㊽ 互锁⑤：总控 I 锁段同步登记该路径变更（且保留选卡时仍写段8/9）",
-      "2026-10-12 用户实测修订（路径变更）" in _main_skill
-      and "仅当用户明确选定导演卡时才落段8/段9" in _main_skill)
+check("㊽ 互锁⑤：总控 I 锁段同步升级「24张纯影调美术卡 · 按剧本题材推荐 + 自由手写画风 · 仅段8取消段9」",
+      "常规稿轻量路径" in _main_skill
+      and "彻底取消段9" in _main_skill
+      and "我自己写画风" in _main_skill)
 # ★ 2026-10-13 措辞同步：C/I 锁升格为强制锁（域 [E*25]）时，段8/段9 触发条件由
 #   「未选导演卡」精确化为「用户回『按你的推荐走』/ 未指定具体导演卡」，且「默认路径」改称「路径」。
 #   本节互锁④⑤ 的检查串已随之同步，语义未变。
@@ -1297,11 +1305,11 @@ _fmg = read(os.path.join(PKG, "sd-feed-engine", "references", "feed-mode-and-gat
 _gck = read(os.path.join(PKG, "sd-feed-engine", "scripts", "gate_check.py"))
 _mads = read(os.path.join(BASE, "references", "model-adapters.md"))
 _e18_asa = read(os.path.join(PKG, "sd-asset-engine", "SKILL.md"))
-check("㊾ 互锁①：末镜台词静默预算在案（预算 = 镜长 − 1s · 末 1 秒禁台词 · 三个解法）",
-      "末镜台词静默预算" in _splic and "末 1 秒（硬定格区）禁台词" in _splic
-      and "末镜台词字数预算 = (镜长 − 1 − 标点停顿) × 语速档" in _splic)
+check("㊾ 互锁①：末镜台词静默预算在案（预算 = 镜长 − 0.5s · 末 0.5s 稳停定格区禁台词 · 三个解法）",
+      "末镜台词静默预算" in _splic and "末 0.5s（稳停定格区" in _splic
+      and "末镜台词字数预算 = (镜长 − 0.5 − 标点停顿) × 语速档" in _splic)
 check("㊾ 互锁②：闸门3 已按模型分档（文档 + gate_check.py 实现两侧）",
-      "2.5 → **3600/4000**" in _fmg and "w_soft, w_hard = (3600, 4000) if a.model == '2.5'" in _gck)
+      "2.5 → **3600/4000**" in _fmg and "(4800, 5500) if a.model == '2.6'" in _gck and "(3600, 4000) if a.model == '2.5'" in _gck)
 # 用行为回归替代已废止的局部变量源码指纹，不降低定格扣时与累计对白要求。
 # ★2026-10-23 体检修：旧版只跑 test_budget_and_freeze 单个方法，test_scopes / test_render_parity
 #   自 P2 改 feed-only 契约后长期红灯（夹具没带「资产另册」声明）却无人知晓——包检只按方法名跑，
@@ -1330,9 +1338,9 @@ check("㊾ 互锁③c：项目包校验/导出行为回归（整份测试文件�
       (_bundle_stab.stdout + _bundle_stab.stderr) if _bundle_stab else "测试文件缺失")
 check("㊾ 互锁④：段7 禁项极简四项（权威模板 + 长清单禁加理由）",
       "【强制禁止项】画面：禁字幕、禁水印（含 Logo）；音频：禁背景音乐、禁旁白。" in _mads
-      and "禁项极简（2026-10-13 粉丝实测修订 · 默认只写四项）" in _mads)
+      and "禁项极简（" in _mads and "默认只写四项" in _mads)
 check("㊾ 互锁⑤：资产提示词正文纯净四条（编号/自检延续备注/表格排版/头身比）",
-      "提示词正文纯净（2026-10-13 粉丝实测修订）" in _e18_asa
+      "提示词正文纯净（" in _e18_asa
       and "人物提示词主动写头身比" in _e18_asa)
 
 # 三条同源推广断言（2026-10-13 收口）：粉丝反馈不只在权威文件落地，示范稿/模板/姊妹落点须同步
@@ -1403,7 +1411,7 @@ check("㋅ 互锁①：shot-economy-and-acting.md 立「§五·七 对话戏节�
       "## 五·七、对话戏节奏律" in _e20_sea
       and "回合制切镜" in _e20_sea
       and "同一说话人连续占据 ≥2 个完整镜行" in _e20_sea
-      and "15 秒 ≥6 次" in _e20_sea
+      and "15 秒 ≥3 次" in _e20_sea
       and "OS（内心独白）是零口型成本" in _e20_sea)
 check("㋅ 互锁②：dialogue-speed-check.md 立「§一·补三 台词密度下限」（对话段 ≥2.0 字·秒⁻¹，"
       "空镜/打斗段不设下限）",
@@ -1443,9 +1451,9 @@ check("㋅ 互锁⑦：机检手册登记 C27 主码行（§二 门禁清单）+
 #   段2 改回合制正反打时被连报 6 条即实证。此处断言「文档口径 ↔ 机检实现」双向对齐。
 _e20_cam = read(os.path.join(PKG, "sd-storyboard-engine", "references", "short-drama-camera-system.md"))
 check("㋅ 互锁⑧：对话段全面豁免已文档化（shot-economy 豁免表 + camera-system 机检对齐段 + checklist 第 25 项）",
-      "对话段全面豁免（2026-10-13 用户裁定" in _e20_sea
-      and "机检对齐（2026-10-13 用户裁定）" in _e20_cam
-      and "对话段全面豁免（2026-10-13 用户裁定）" in _e20_chk)
+      "对话段全面豁免（" in _e20_sea
+      and "机检对齐（" in _e20_cam
+      and "对话段全面豁免（" in _e20_chk)
 check("㋅ 互锁⑨：validate_prompt.py 实现对话段豁免（C2 ÷2s + C13/C18j/C18k 走 _in_dlg）",
       "_dlg_line_ranges" in _e19_vp
       and "def _in_dlg" in _e19_vp
@@ -1518,11 +1526,11 @@ check("ㆂ 互锁③：大师技巧辑录在案（J-cut/L-cut 声先导 + 视线
       and "反差与错位族" in _e21_ctl and "空间与轴线族" in _e21_ctl)
 check("ㆂ 互锁④：总控 SKILL.md 唯一权威归属表登记「7b 技巧型转场（D 锁 ④）」（★ 新增）",
       "| 7b | **技巧型转场（D 锁 ④）** |" in skill
-      and "`references/creative-transition-library.md`（★ 2026-10-13 新增）" in skill)
+      and "`references/creative-transition-library.md`" in skill)
 check("ㆂ 互锁⑤：总控 SKILL.md 文件树挂载 creative-transition-library.md + D 锁由三选一扩为四选一",
       "├── ★ creative-transition-library.md" in skill
-      and "### D · 段缝衔接方式四选一" in skill
-      and "**④ 技巧型转场（★ 2026-10-13 新增 · 用户追问）**" in skill)
+      and "### D · 段缝衔接方式二选一" in skill
+      and "**④ 技巧型转场（" in skill)
 check("ㆂ 互锁⑥：segment-splicing.md（结构化权威）指认 ④ 技巧型在案（分工不替代）",
       "creative-transition-library.md" in _e21_seg)
 check("ㆂ 互锁⑦：camera-transitions-6types.md 指认本库为「扩写 + 新增未覆盖手法」",
@@ -1530,7 +1538,7 @@ check("ㆂ 互锁⑦：camera-transitions-6types.md 指认本库为「扩写 + �
 check("ㆂ 互锁⑧：README 文件清单登记 creative-transition-library 行 + D 锁口径四选一",
       "| 衔接 | `creative-transition-library` |" in read(os.path.join(BASE, "README.md")))
 check("ㆂ 互锁⑨：计数口径同步（SKILL 声明 == EXPECTED_REFS · 元规则四）——本库入包后 SKILL 声明须同步",
-      f"{EXPECTED_REFS} 份规则库" in skill and EXPECTED_REFS == 53
+      f"{EXPECTED_REFS} 份规则库" in skill and EXPECTED_REFS == 55
       and "45 份" not in skill and "37 份" not in skill and "38 份" not in skill)
 check("ㆂ 互锁⑩：必查清单登记第 33 项「技巧型转场（D 锁 ④）」（按需 · 非每段必用）",
       "| 33 | **技巧型转场（D 锁 ④）**" in read(os.path.join(refs_dir, "prompt-feeding-checklist.md")))
@@ -1747,8 +1755,8 @@ check("㊻ 互锁⑥：P4 动笔前必查表已挂第 28 项（段缝景别承�
 check("㊻ 互锁⑧：C7c 站位人物账解析元检查三处互锁（脚本实现 + 手册登记 + 自检用例）",
       "_zw_people_loose" in _vp_txt and "C7c" in _vp_txt and "C7c" in _mcm
       and "站位声明漏 @ 应报 C7c" in _vp_txt and f"{SUBCODE_TOTAL} 个子码" in _mcm)
-check("㊻ 互锁⑦：末帧「末 1 秒整秒硬定格 + 前置 0.5 秒收束窗」已标注用户确认（2026-10-12 裁定）",
-      "2026-10-12 用户裁定" in _seg_spl and "末 1 秒整秒硬定格" in _seg_spl
+check("㊻ 互锁⑦：末帧「末 0.5s 稳停定格 + 前置 0.5s 收束窗」已统一为 V9.0.0 口径",
+      "末 0.5s 稳停定格" in _seg_spl
       and "尾帧稳定区（= 段缝景别收束窗）" not in _seg_spl
       and "尾帧截图即下段首帧参考图" in _seg_spl)
 
@@ -1760,8 +1768,8 @@ check("㊼ 互锁①：总控 §〇 首段写明「多段任务」判定式（�
       "目标成片时长 ÷ A 锁单段上限 > 1" in skill and "多段任务，D 锁必锁" in skill)
 check("㊼ 互锁②：判定时点锁死在 P0 立项期（禁以「剧本阶段 / 分镜层」为由推迟）",
       "判定时点 = P0 立项锁定期" in skill and "阶段论 = 漏锁事故的直接成因" in skill)
-check("㊼ 互锁③：五道锁同批锁完铁律在案（可分批弹出，但任一批未锁完禁进 P1）",
-      "五道锁（〇·1 / A / B / C / D）须在同一锁定期内一次性锁完" in skill
+check("㊼ 互锁③：开场 8 项必选锁同批锁完铁律在案（可分批弹出，但任一批未锁完禁进 P1）",
+      "开场 8 项必选锁须在同一锁定期内一次性锁完" in skill
       and "任一批未锁完禁止进入 P1" in skill)
 check("㊼ 互锁④：判定式三处同源（§〇 首段 + 〇节摘要句 + D 锁节，防单点漂移）",
       skill.count("目标成片时长 ÷ A 锁单段上限 > 1") >= 3)
@@ -1795,21 +1803,25 @@ _slp = read(os.path.join(BASE, "references", "style-bible", "style-lock-protocol
 _readme_top = read(os.path.join(BASE, "README.md"))
 _sae_skill = read(os.path.join(PKG, "sd-asset-engine", "SKILL.md"))
 _sfe_skill = read(os.path.join(PKG, "sd-feed-engine", "SKILL.md"))
-check("◆1：C 锁旧口子已清零（§〇 摘要句 / C 锁节标题 / 严格·极速模式对照表 C 列 · 含 model-adapters）",
+_bs_src = read(os.path.join(BASE, "scripts", "board_studio.py"))
+check("◆1：C 锁旧口子已清零且已退休并由迷你工作台接管（SKILL + model-adapters 同源）",
       "C·交付形态未指定时默认" not in skill
       and "未指定默认 ③" not in skill
-      and "未指定默认 ③" not in _mdl_adp)
-check("◆2：C 锁新口径三处同源（总控 SKILL + model-adapters + README 均标「强制锁 · 未指定 = 停下询问」）",
-      "强制锁 · 与 A/B 同规格；未指定 = 停下询问" in skill
-      and "强制锁 · 与 A/B 同规格 · 未指定 = 停下询问" in _mdl_adp
-      and "未指定 = 停下询问" in _readme_top)
+      and "未指定默认 ③" not in _mdl_adp
+      and "已取消 C 交付形态前置锁" in skill
+      and "已取消 C 交付形态前置锁" in _mdl_adp)
+_bs_has_exports = (
+      ("/api/export_markdown" in _bs_src and "/api/export_static_html" in _bs_src)
+      or ("_boot_studio()" in _bs_src and "_SIG" in _bs_src)
+)
+check("◆2：迷你工作台内置一键导出 MD 文档与带图离线看板（含源码版或保护封装版）", _bs_has_exports)
 check("◆3：I 锁旧口子已清零（禁「可默认值锁」），新性质「必弹卡锁」两处同源",
       "可默认值锁" not in skill and "可默认值锁" not in _slp
       and "必弹卡锁" in skill and "必弹卡锁" in _slp
       and "禁止在用户未表态时自行按默认推荐卡执行" in skill)
 check("◆4：形态基底改必确认 + 旧引导话术清零 + 下游两引擎同步",
       "不问用户 · 自动带出" not in _slp
-      and "Step 1 · 影像基底（★ 2026-10-13 用户裁定：**必须确认**" in _slp
+      and "Step 1 · 影像基底（" in _slp and "**必须确认**" in _slp
       and "画风想要哪一种？不指定我就按默认卡走」" not in _slp
       and "必弹卡锁" in _sae_skill
       and "未选卡且用户未表态 = 停下询问" in _sfe_skill)
@@ -1833,7 +1845,7 @@ check("◇2：三族锚点同源（asset-spatial-ledger 声明 @CHR/@SCN/@PRP）
       "@CHR/@SCN/@PRP 属性" in _spa26)
 check("◇3：七段式权威 + 投喂引擎 + 故事板层三处同步（骨架含 @PRP- · 锚定纪律章节在案 · 道具锚定句式落地）",
       "【场景资产】@SCN-xxx（参考图N）" in _mdl_adp and ";@PRP-xxx" in _mdl_adp.replace("；", ";")
-      and "道具锚定纪律（2026-10-13 新增 · 治「道具无 @ 位」）" in _mdl_adp
+      and "道具锚定纪律（" in _mdl_adp and "治「道具无 @ 位」" in _mdl_adp
       and "@PRP-道具名（外观以道具参考图锁定；状态" in _sfe_skill
       and "@PRP-道具名（外观以道具参考图锁定；状态" in _amr26
       and "@PRP-" in _sst26)
@@ -1853,7 +1865,7 @@ _camsys = read(os.path.join(PKG, "sd-storyboard-engine", "references", "short-dr
 _vprompt = read(os.path.join(BASE, "scripts", "validate_prompt.py"))
 _sbstory = read(os.path.join(PKG, "sd-storyboard-engine", "SKILL.md"))
 check("◈1：特写占比口径已写死（「人物特写」定义含人体局部肢体 + 「物件特写」定义 + 判定基准 + 机检指向）",
-      "「人物特写」定义（2026-10-13 补齐 · 治口径歧义）" in _camsys
+      "「人物特写」定义（" in _camsys and "治口径歧义" in _camsys
       and "或人的身体局部（手、拳、肩背等肢体）" in _camsys
       and "「物件特写」定义" in _camsys
       and "判定基准（机检同此口径）" in _camsys
@@ -1903,15 +1915,15 @@ check("◉3：公式去重升全剧配额 + 阶段升级义务 + 基线差异 + 
       "全剧同一公式族出现不得超过 3 次" in _sep
       and "阶段升级义务（★ 新增）" in _sep
       and "新鲜度衰减检查（★ 新增）" in _sep
-      and "悬念存量配额（★ 2026-10-13 新增" in _sep
-      and "反派能力基线（★ 2026-10-13 新增" in _six
+      and "悬念存量配额（" in _sep
+      and "反派能力基线（" in _six
       and "首次交手须占上风或全身而退" in _six)
 check("◉4：分镜形态适配 + 特写×平视组合禁令 + FACS 形态强制 + 表演三要素自检",
       "形态 → 机位适配（ESTHETIC-BASE-TO-CAMERA" in _camsys2
       and "「人物脸部特写 × 平视正面」是一个" in _camsys2
-      and "影像基底感知契约（★ 2026-10-13 新增" in _sbstory2
-      and "表演三要素自查（★ 2026-10-13 新增" in _sbstory2
-      and "形态强制项（2026-10-13 新增 · 粉丝实测）" in _master)
+      and "影像基底感知契约（" in _sbstory2
+      and "表演三要素自查（" in _sbstory2
+      and "形态强制项（" in _master)
 
 # ------------------------------------------------- [E*29] 台词拟人化域
 section("[E*29] 台词拟人化域（2026-10-13 · 用户实测「台词机械化」全修）")
@@ -1963,7 +1975,7 @@ check("◐5：表演层坏表演图鉴 8 已改指针（消同规则两处口径
 check("◐6：下游探测器 C28 已落地（脚本实现 + 手册登记 + 总控分组 + 三处口径）",
       "C28_BOOKISH" in _vp2
       and "C28b 对话段零语气词" in _vp2
-      and "**台词机械化探测**（2026-10-13 新增" in _mcm2
+      and "**台词机械化探测**" in _mcm2
       and "台词语感门" in _master
       and "C28a~c 台词机械化" in _readme2
       and "台词机械化自检" in _checklist2)
@@ -2367,12 +2379,13 @@ check("◓13 阴影侧取景（shadow side）与纯实用光防蓝光色溢（bl
           "60:30:10"
       )))
 
-check("◓15 D锁首项独立弹出「① 末帧定格承接」且清零旧「①+② 默认组合」捆绑残留",
-      "① 末帧定格承接" in skill and "①+② 为连续剧情多段的默认组合" not in skill and "禁止合并为①+②" in skill)
+check("◓15 D锁回归精简二选一（①换机位硬切首选 / ②尾帧定格承接末0.5s，保留空镜/技巧转场按需选用，清零旧①+②捆绑残留）",
+      "换机位硬切（首选推荐" in skill and "末 0.5s 稳停定格" in skill and "空镜过渡" in skill and "技巧型转场" in skill and "①+② 为连续剧情多段的默认组合" not in skill)
 _dpl = read(os.path.join(_sb_dir, "director-param-library.md"))
 _spb = read(os.path.join(_sb_dir, "style-prefix-blocks.md"))
-check("◓16 画风锁参数库与成品块已补齐路阳+国漫3D仙侠/游戏CG/3D进阶水墨/东方神话3D等 14 张主力卡完整 11 槽位",
-      all(k in _dpl and k in _spb for k in ("徐克", "王家卫", "路阳", "袁和平", "乌尔善", "张艺谋", "朴赞郁", "大卫·芬奇", "罗杰·狄金斯", "MAPPA", "国漫3D仙侠", "暗黑神话游戏CG", "国漫3D进阶水墨", "东方神话3D奇幻")))
+check("◓16 影调美术卡库（24 张 · 6 大赛道 × 4 细分）全量在位且零运镜/零帧率/零 PERFORMANCE 污染",
+      all(k in _dpl and k in _spb for k in ("清俊古风国漫3D", "东方奇幻仙侠国漫3D", "暗黑诡修国漫3D", "冷峻暗黑武侠实拍", "都市轻喜明快实拍", "低照度规则怪谈实拍", "3D盲盒潮玩手办"))
+      and "【PERFORMANCE" not in _spb and "96fps" not in _spb and "120fps" not in _spb and "60fps" not in _spb)
 _sbl_txt = read(os.path.join(BASE, "references", "storyboard-board-lite.md"))
 check("◓17 看板契约与 model-adapters 已清除「不另写文字描述/P2.5空壳占位」误导并强制挂接 sd-asset-engine 三模板",
       "character-portrait-templates.md" in _sbl_txt and "scene-grid-template.md" in _sbl_txt and "prop-template.md" in _sbl_txt
@@ -2414,6 +2427,13 @@ check("◓23 全包消除「补丁打补丁/左右互搏」与「独立包没通
       and all(k in _vp3 for k in ("C25d", "C25e", "C30j", "C30k", "C30l", "FATAL_WARN_PREFIXES", "_is_combat_plugin")),
       "示例残留：" + ", ".join(_ex_gone_23) if _ex_gone_23 else "")
 
+check("◓25 双前置导演思考门（D1~D5 剧本前 + V1~V5 分镜前）与全链路强咬合闭环（6 引擎同步在位，防出而不执行）",
+      "双前置导演思考门" in skill and "双前置导演思考门" in _master
+      and "D1~D5 落位核销" in read(os.path.join(PKG, "sd-script-engine", "SKILL.md"))
+      and "V1~V5 落位映射" in read(os.path.join(PKG, "sd-storyboard-engine", "SKILL.md"))
+      and "导演意图强继承与剥离" in read(os.path.join(PKG, "sd-feed-engine", "SKILL.md"))
+      and "导演意图落位复核" in read(os.path.join(PKG, "sd-qc-engine", "SKILL.md")))
+
 check("◓24 火山方舟官方（Seedance 2.0/2.5）与 GitHub 五大深水区破局规程在案（四格板裁单图与≥4人Group-First合图 / 每镜句尾环境微锁 / 前删6帧后删1帧与白模中转 / 全模态参考槽与同音字注音 / 原生语速与后期倍速解耦）",
       "5.0.4c 火山方舟官方" in _mdl_adp
       and "Group-First I2V" in _mdl_adp
@@ -2421,48 +2441,27 @@ check("◓24 火山方舟官方（Seedance 2.0/2.5）与 GitHub 五大深水区�
       and "前删 6 帧 + 后删 1 帧" in read(os.path.join(BASE, "references", "segment-splicing.md")))
 
 # ================================================================
-# [E*36] 画风锁「选卡表 / 引擎 / 参数库」三方对账域（2026-10-15 Agent 修复）
+# [E*36] 影调美术卡（24 张 · 6 大赛道 × 4 细分）三方对账域（V9.0.0 纯视觉提纯版）
 # ================================================================
-# 动机：2026-10-14 的 n 版用「加 4 张国漫3D 卡」的方式补卡，却**顶掉了原有 4 张卡**
-#       （皮克斯 / 迪士尼经典 / 皮埃尔·孔切·平面插画 / Nelagraphs·长条漫画风），
-#       并把 T8 家族缩编（宫崎骏 / 京阿尼 掉出家族）、参数库重复编号 + 「其余 N 组」算错。
-#       **全程无任何断言覆盖** —— 换卡 / 漏族 / 数字漂移全靠人工体检才发现。
-# 本域把「卡数 / 编号 / 家族归属 / 章节号 / 算式」全部变成真断言。
-section("[E*36] 画风锁三方对账域（选卡表 / 推荐引擎 / 参数库 · 2026-10-15 补）")
+section("[E*36] 影调美术卡三方对账域（24 张纯视觉卡 / 零运镜零帧率污染 · V9.0.0）")
 
 _sb = os.path.join(BASE, "references", "style-bible")
 _cat = read(os.path.join(_sb, "director-style-catalog-74.md"))
 _lad = read(os.path.join(BASE, "scripts", "style-lock-ladder.py"))
 _pro = read(os.path.join(_sb, "style-lock-protocol.md"))
 _par = read(os.path.join(_sb, "director-param-library.md"))
+_spb36 = read(os.path.join(_sb, "style-prefix-blocks.md"))
 _mtx = read(os.path.join(_sb, "style-fit-and-combat-matrix.md"))
+_rec = read(os.path.join(BASE, "scripts", "style-lock-recommend.py"))
 
-# ---- ① 选卡表：卡数自洽 + 编号唯一 + 停用号位声明 ----
-# ⚠️ 卡名单元格可能形如 `**国漫3D仙侠**（玄机/凡人/仙逆系）`，故只强约束「行首是编号 + 至少有第 2 列」，
-#    不把卡名内部结构写进正则（写死了会漏掉带括号/斜杠的卡，误报「表头 N 实际 M-7」）。
 _cat_rows = re.findall(r"^\|\s*(\d{1,2})\s*\|\s*([^|]+?)\s*\|", _cat, re.M)
 _cat_nos = [int(n) for n, _ in _cat_rows]
-_cat_names = [re.sub(r"[\s*]", "", nm) for _, nm in _cat_rows]
-_cat_total = re.search(r"导演风格候选库（(\d+) 组）", _cat)
-_cat_total = int(_cat_total.group(1)) if _cat_total else -1
-check("◔1 选卡表卡数自洽：实际行数 == 标题声称组数（防「表头写 N、实际 M」）",
-      len(_cat_nos) == _cat_total and _cat_total > 0,
-      f"标题称 {_cat_total} 组 · 实际 {len(_cat_nos)} 行")
-check("◔2 选卡表编号唯一无重复（防顶号 / 重号）",
-      len(set(_cat_nos)) == len(_cat_nos),
-      "重号: " + ", ".join(str(x) for x in sorted({n for n in _cat_nos if _cat_nos.count(n) > 1})))
-check("◔3 已停用号位 67 / 70 不得再出现在表内，且停用说明在案",
-      67 not in _cat_nos and 70 not in _cat_nos
-      and "67 / 70 两个号位已停用" in _cat)
-check("◔4 四张补回卡（皮克斯 / 迪士尼经典 / 皮埃尔·孔切·平面插画 / Nelagraphs·长条漫画风）"
-      "以新号位 73~76 在位",
-      all(k in _cat for k in ("皮克斯", "迪士尼经典", "皮埃尔·孔切 / 平面插画", "Nelagraphs / 长条漫画风"))
-      and all(str(n) in [str(x) for x in _cat_nos] for n in (73, 74, 75, 76)))
-check("◔5 宫崎骏 / 京阿尼 不再作为可选项（表行内已无这两张卡）",
-      not any(("宫崎骏" in nm or "京阿尼" in nm) for nm in _cat_names)
-      and "宫崎骏" in _cat)   # 卡名只允许出现在「停用说明」里，作为沿革锚点
+_cat_map = {int(n): re.sub(r"[\s*]", "", nm) for n, nm in _cat_rows}
 
-# ---- ② 引擎与文档 T 族表双向一致（成员 + 星级）----
+check("◔1 影调美术卡总表卡数自洽：24 张全量（编号 01~24 无重号）",
+      len(_cat_nos) == 24 and sorted(_cat_nos) == list(range(1, 25)),
+      f"实际 {len(_cat_nos)} 行: {_cat_nos}")
+
 _eng = {}
 for _m in re.finditer(r'\((\d+),\s*"([^"]+)",\s*T(\d),\s*(\d),\s*(\d),', _lad):
     _no, _nm, _f, _a, _b = _m.groups()
@@ -2471,8 +2470,6 @@ _doc = {}
 for _line in _pro.splitlines():
     _mm = re.match(r"^\|\s*\*\*(T\d)\*\*\s*\|[^|]*\|[^|]*\|\s*(.+?)\s*\|\s*$", _line)
     if _mm:
-        # ⚠️ 分隔符是「空格·空格」，而卡名内部的 · 两侧无空格（罗杰·狄金斯 / 韦斯·安德森 / 吕贝·贝松）
-        #    —— 若只按 `·` 切会把这类卡名腰斩，误报「文档独有 安德森 / 林奇 / 狄金斯」。
         for _chunk in re.split(r"\s+·\s+", _mm.group(2)):
             _chunk = _chunk.strip()
             if not _chunk:
@@ -2480,82 +2477,32 @@ for _line in _pro.splitlines():
             _parts = _chunk.rsplit(" ", 1)
             if len(_parts) == 2 and re.fullmatch(r"\d/\d", _parts[1]):
                 _doc[_parts[0].strip()] = (_mm.group(1), int(_parts[1][0]), int(_parts[1][2]))
-check("◔6 引擎 STYLES 与文档 T 族表双向一致（成员集合 + 家族 + 打斗★/特效★）",
-      _eng == _doc,
-      f"引擎独有: {sorted(set(_eng) - set(_doc))} ｜ 文档独有: {sorted(set(_doc) - set(_eng))} ｜ "
-      f"不一致: {[(k, _eng[k], _doc[k]) for k in sorted(set(_eng) & set(_doc)) if _eng[k] != _doc[k]]}")
-check("◔7 宫崎骏 / 京阿尼 已从推荐引擎 STYLES 与 AFFINITY 摘除（防「表里没有、引擎还能推」）",
-      "宫崎骏" not in _lad and "京阿尼" not in _lad)
+check("◔2 ladder 引擎与 protocol 分组表双向一致（24 张成员 + T1~T6 赛道 + 打斗★/特效★）",
+      len(_eng) == 24 and _eng == _doc,
+      f"引擎={len(_eng)} 文档={len(_doc)} 差异={set(_eng.items()) ^ set(_doc.items())}")
 
-# ---- ③ 参数库：章节号唯一 + 补录算式自洽 ----
-_par_heads = re.findall(r"^##\s*([一二三四五六七八九十]+)\s*、", _par, re.M)
-check("◔8 参数库章节号唯一（防「十二/十三/十四 各出现两次」造成引用歧义）",
-      len(set(_par_heads)) == len(_par_heads),
-      "重复编号: " + ", ".join(sorted({h for h in _par_heads if _par_heads.count(h) > 1})))
-_rest = re.search(r"其余\s*(\d+)\s*组的扩展补录模板", _par)
-_rest = int(_rest.group(1)) if _rest else -1
-_main_cards = len(re.findall(r"^\|\s*\*\*\d+ [^|]+\|\s*T\d\s", _par, re.M))
-check("◔9 参数库补录算式自洽：其余 N == 选卡表卡数 − 已参数化主力卡数",
-      _rest == _cat_total - _main_cards and _main_cards > 0,
-      f"其余 {_rest} 组 vs 实算 {_cat_total} − {_main_cards} = {_cat_total - _main_cards}")
-
-# ---- ④ 跨文件数字唯一 + 红线 2 交叉引用 ----
-check("◔10 全包不得残留「72 组」旧口径（选卡表已 74 组）",
-      "72 组" not in _pro + _mtx + _par + skill
-      and "72组" not in read(os.path.join(_sb, "director-style-catalog-74.md")),
-      "仍有文件写 72 组")
-check("◔11 model-adapters 保留《素材接线单》红线 2「图号双向一致」的就地交叉引用",
-      "红线 2" in _mdl_adp and "双向一致" in _mdl_adp)
-check("◔12 题材矩阵两表声明数 == 实际行数（防「称 24 组实 26 行」）",
-      "筛出的 26 组" in _mtx and "不适合打戏的风格（16 组" in _mtx)
-
-# ---- ⑤ recommend 引擎（题材→候选池）与目录对账（2026-10-15 补 · 防路由静默漏推/幽灵卡）----
-#   背景：recommend 是独立原型，check_package 此前只校验 ladder，致它相对目录悄悄漂移而无人发现：
-#   #30 挂成押井守（目录 #30=铃木敏郎，押井守实为 #28）、#55 人名错、路由引用 15/17/21/35 却查无此卡。
-#   本组把 recommend 的「编号唯一 / 路由引用可达 / 编号不超目录」变成真断言。
-#   ✅ #61 歧义已于 2026-10-15 裁定：目录 #61=斯文·尼奎斯特（#52~#61 为摄影大师区块，锡兰不在目录），
-#      引擎三处（ladder/protocol/recommend）+ 矩阵 + validate_prompt C23 全部由「锡兰」改「斯文·尼奎斯特」；
-#      并新增 ◔16（ladder 卡名↔目录同号位一致）堵住这类「引擎↔目录卡名」漂移。
-_rec = read(os.path.join(BASE, "scripts", "style-lock-recommend.py"))
 _rec_nums = [int(n) for n in re.findall(r'^\s*\((\d+),\s*"[^"]+",\s*\d,\s*\d,', _rec, re.M)]
-check("◔13 recommend 引擎 STYLES 编号唯一无重复",
-      len(set(_rec_nums)) == len(_rec_nums),
-      "重号: " + ", ".join(str(x) for x in sorted({n for n in _rec_nums if _rec_nums.count(n) > 1})))
+check("◔3 recommend 引擎 STYLES 覆盖全部 24 张卡且无重号",
+      sorted(_rec_nums) == list(range(1, 25)))
+
 _route_ref = set()
-# ⚠️ 必须含逗号（≥2 个编号）才算路由列表——否则会把代码里的数组索引 best[0]/s[2] 误当路由。
 for _mm in re.finditer(r'\[(\d+(?:\s*,\s*\d+)+)\]', _rec):
     for _x in _mm.group(1).split(","):
-        _x = _x.strip()
-        if _x.isdigit():
-            _route_ref.add(int(_x))
-_miss_route = [n for n in sorted(_route_ref) if n not in _rec_nums]
-check("◔14 recommend 引擎 GENRE_ROUTES 引用的编号都存在于 STYLES（防「路由查无此卡」静默漏推）",
-      not _miss_route, "路由引用但 STYLES 缺失: " + ", ".join(map(str, _miss_route)))
-_oob_rec = [n for n in _rec_nums if n not in set(_cat_nos)]
-check("◔15 recommend 引擎 STYLES 编号都在选卡表目录内（防引用目录外幽灵卡）",
-      not _oob_rec, "目录外编号: " + ", ".join(map(str, _oob_rec)))
+        if _x.strip().isdigit():
+            _route_ref.add(int(_x.strip()))
+check("◔4 recommend 引擎 GENRE_ROUTES 所有路由编号均在 1~24 有效范围内",
+      all(n in set(_rec_nums) for n in _route_ref))
 
-# ---- ⑥ ladder STYLES 卡名 ↔ 选卡表目录同号位一致（2026-10-15 补 · 堵 #61 类漂移）----
-#   病根：◔6 只校验 ladder↔protocol，从没校验「ladder 卡名 ↔ 目录卡名」→ #61 引擎长期写「锡兰」
-#   （目录实为「斯文·尼奎斯特」，且锡兰根本不在 74 卡目录内）而无人发现。本断言把「引擎每个号位的
-#   卡名必须能在目录同号位对上」变成真断言。宽松匹配容纳简称：芬奇=大卫·芬奇 / 押井守动画向⊃押井守。
-_cat_map = {int(n): re.sub(r"[\s*]", "", nm) for n, nm in _cat_rows}
-_lad_pairs = {int(_m.group(1)): _m.group(2)
-              for _m in re.finditer(r'\((\d+),\s*"([^"]+)",\s*T\d,\s*\d,\s*\d,', _lad)}
-def _name_ok(a, b):
-    a = re.sub(r"[\s·]", "", a or ""); b = re.sub(r"[\s·]", "", b or "")
-    return (not a or not b) or a == b or a in b or b in a or a[:2] == b[:2]
-_name_drift = [(n, nm, _cat_map[n]) for n, nm in _lad_pairs.items()
-               if n in _cat_map and not _name_ok(nm, _cat_map[n])]
-check("◔16 ladder STYLES 卡名与选卡表目录同号位一致（堵 #61「引擎锡兰 vs 目录斯文·尼奎斯特」类漂移）",
-      not _name_drift,
-      "卡名漂移: " + "; ".join(f"#{n} {nm}≠{c}" for n, nm, c in _name_drift))
+check("◔5 纯视觉提纯硬门禁：style-prefix-blocks.md 零 PERFORMANCE 块、零高帧率升格（60/96/120fps）、零运镜干扰",
+      "【PERFORMANCE" not in _spb36
+      and not re.search(r"(?:60fps|96fps|120fps|抽帧|慢门|贴身跟拍|广角 \[21mm)", _spb36))
 
-# ---- ⑰ 闸门5 模型分档 + 分组门槛 + 2.0 图数口径（2026-10-17 补）----
-#   病根：闸门5 原写死 `if len(figs) > 9`，**不读 --model**，与文档闸门5（2.0≤9 / 2.5≤30）
-#   脱节 → 一个常数造成双向误判（2.5 挂 10~30 被误杀、2.0 挂 2~9 被漏放）。
-#   本轮同时把粉丝「森林」反馈中站得住的两条（资产隔离 / ② 接口余量）落成规则，
-#   故一并上锁：**改回旧写法或删掉规则段，本节立刻转红**。
+check("◔6 24 张影调美术卡在参数库与成品块 100% 完整落位",
+      all(nm in _par and nm in _spb36 for nm in _cat_map.values()))
+
+check("◔7 model-adapters 保留《素材接线单》红线 2「图号双向一致」的就地交叉引用",
+      "红线 2" in _mdl_adp and "双向一致" in _mdl_adp)
+
 section("[E*37] 闸门5 模型分档 · 分组三门槛 · 2.0 图数口径域（2026-10-17 补）")
 
 _gc_feed = read(os.path.join(sub_skill_path("sd-feed-engine") or "", "scripts", "gate_check.py"))
@@ -2624,6 +2571,7 @@ _gate_scripts = [
     "short-drama-director/scripts/sd_core.py",
     "short-drama-director/scripts/build_board_lite.py",
     "short-drama-director/scripts/slice_context.py",
+    "short-drama-director/scripts/compile_episode_brief.py",
     "short-drama-director/scripts/style-lock-ladder.py",
     "short-drama-director/scripts/style-lock-recommend.py",
     "sd-feed-engine/scripts/gate_check.py",
@@ -2736,6 +2684,37 @@ _p12 = subprocess.run([sys.executable, os.path.join(BASE, 'scripts', 'test_p12_r
 check('◑28 P12 标签/状态/C40/显式桥接/五码与多格式真实CLI回归',
       _p12.returncode == 0 and re.search(r'(?m)^OK$', _p12.stderr) is not None,
       (_p12.stdout + _p12.stderr)[-2000:])
+
+# ------------------------------------------------ 9 条 P0 红线 / D锁①口径 / 场景口径回归锁（2026-12-22 修）
+section("[REDLINE] 9 条 P0 红线与 D锁①/场景口径跨文件一致（修复回归锁）")
+_rl_skill = read(os.path.join(PKG, "short-drama-director", "SKILL.md"))
+_rl_val = read(os.path.join(PKG, "short-drama-director", "scripts", "validate_prompt.py"))
+_rl_seg = read(os.path.join(PKG, "short-drama-director", "references", "segment-splicing.md"))
+_rl_ade = read(os.path.join(PKG, "short-drama-director", "references", "asset-delivery-modes.md"))
+_rl_chk = read(os.path.join(PKG, "short-drama-director", "references", "prompt-feeding-checklist.md"))
+_rl_real = read(os.path.join(PKG, "sd-real-engine", "SKILL.md"))
+_rl_r1 = read(os.path.join(PKG, "sd-real-engine", "references", "r1-combat-core.md"))
+_rl_epic = read(os.path.join(PKG, "sd-xuanhuan-engine", "references", "epic-battlefield-protocols.md"))
+_rl_sea = read(os.path.join(PKG, "sd-storyboard-engine", "references", "shot-economy-and-acting.md"))
+_rl_dsc = read(os.path.join(PKG, "short-drama-director", "references", "dialogue-speed-check.md"))
+for _code in ("C1b-SUBTITLE-BRACKET", "C1b-HARDCUT-FREEZE", "C1b-WIDE-MISSING-CHR",
+              "C86-FREEZERUN", "C1b-COMBAT-SLOW", "C1b-DLG-MISMATCH", "C24d-BAN-OVERLOAD"):
+    check(f"[REDLINE] 红线码 {_code} 在 SKILL 红线表与 validate 实现双侧在位",
+          _code in _rl_skill and _code in _rl_val)
+check("[REDLINE] segment-splicing §四·甲 已按新 D 锁口径重写（无旧『D 锁②（换机位硬切）』节、含无定格无余量）",
+      "D 锁②（换机位硬切）" not in _rl_seg and "无定格、无接口余量" in _rl_seg
+      and "C1b-HARDCUT-FREEZE" in _rl_seg)
+check("[REDLINE] 子引擎三处旧编号/笔误已修（real SKILL / r1-combat-core / epic-battlefield 不再把①说成②）",
+      "①法定不写末 0.5s 稳停定格" in _rl_r1 and "①**法定不写末 0.5s 稳停定格" in _rl_epic
+      and "C11b` 已按①豁免" in _rl_real)
+check("[REDLINE] 开口次数阈值全包统一 15s ≥3 次（机检 C27c / 分镜律 / 语速自检 / 必查单）",
+      "15 秒 ≥3 次" in _rl_sea and "开口次数 <3 次" in _rl_dsc
+      and "15s 3 次" in _rl_chk and "开口 <3 次·15s⁻¹" in _rl_skill)
+check("[REDLINE] 场景出图口径按锁 7 三选一（不再一律『两类都要出/场景双图』），且含室内 21:9 / 室外 16:9 分流",
+      "按开场锁 7 三选一" in _rl_ade and "两类都要出" not in _rl_ade
+      and "场景出图铁律（按开场锁 7 三选一" in _rl_chk and "21:9" in _rl_ade)
+check("[REDLINE] HARDCUT-FREEZE 按整份文档判 D 锁（_raw_text_for_c30）且新增回归自测",
+      "_raw_text_for_c30" in _rl_val and "80a) D锁①" in _rl_val and "中全景不应报" in _rl_val)
 
 # ---------------------------------------------------------------- 汇总
 print()

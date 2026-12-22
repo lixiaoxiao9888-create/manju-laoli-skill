@@ -7,7 +7,7 @@
 
 用法：
   python scripts/validate_prompt.py <提示词文件.md|.txt>
-      [--model 2.5|2.0] [--mode new|extend] [--combat on|off|auto]
+      [--model 2.6|2.5|2.0] [--mode new|extend] [--combat on|off|auto]
       [--c23 on|off|auto] [--style-source 导演名] [--aspect 16:9|9:16|21:9] [--by-segment]
       [--json] [--self-test]
 
@@ -30,8 +30,8 @@
                         防「说了 16:9 却回填 9:16」的静默回落。不传则只做稿内自洽检查。
 
 检查项（C1~C26 + 增量主码 C27a~d / C28a~c / C29 / C30a~d）：
-  C1 时长预算   段时长 ≤ 模型上限（2.5=30s / 2.0=15s）
-  C1b 分段粒度  2.5 默认 25~30s（吃满上限）；<12s 或 16~24s 碎段区告警
+  C1 时长预算   段时长 ≤ 模型上限（2.6=45s / 2.5=30s / 2.0=15s）
+  C1b 分段粒度  2.5 按整 5 秒倍数对齐（5/10/15/20/25/30s，默认 25~30s 吃满上限，开篇强钩子允许 15s/20s）；非 5 秒倍数碎段告警
   C2 切镜上限   镜头数 ≤ ceil(段长/3s)；单镜 <3s 告警
   C3 时间轴     相邻镜头无断档/重叠；time 倒挂拦截
   C4 字符预算   单文件 ≤6000 字符（篇级兜底 · 段级 2.0 2900/3000 · 2.5 3600/4000 由 sd-feed-engine/scripts/gate_check.py 判）
@@ -210,7 +210,7 @@
       WARN  C27a 段落类型识别——空镜段/转场段/打斗段/独白段一律跳过；含「对话/对白/文戏/
             谈判/争执/争吵/商议/聊」或有 ≥2 条台词才判对话段；分不清则不报
       WARN  C27b 对话段台词密度 <2.0 字·秒⁻¹（15s 段 <30 字）
-      WARN  C27c 对话段开口次数 <6 次/15s（按段长等比折算、下限 3 次）
+      WARN  C27c 对话段开口次数 <3 次/15s（按段长等比折算、下限 3 次）
       WARN  C27d 同一说话人连续 ≥2 个完整镜行独占开口（站桩式对话）
 
   C28 台词机械化探测（2026-10-13 新增 · 增量主码 · 编号不重排 · 只报不改）：
@@ -257,7 +257,7 @@ import os
 import re
 import sys
 
-LIMITS = {"2.5": 30, "2.0": 15}
+LIMITS = {"2.6": 45, "2.5": 30, "2.0": 15}
 # C4 篇级字符兜底：单个投喂稿文件 ≤6000 字符（≠ 段级字数闸门）。
 #   段级红线（投喂单元 2.0 ≤2900 字 / 3000 硬上限 · 2.5 ≤3600 字 / 4000 硬上限）由 sd-feed-engine/scripts/gate_check.py「闸门3」逐单元判。
 #   换算口径（2026-11-03 P13 字数额度上移）：篇级兜底 = 段级最高硬上限 × 1.5 —— 4000 × 1.5 = 6000，
@@ -413,6 +413,51 @@ PURE_AMBIENT_SEG_MAX = 10 # 全段无台词（纯氛围段）时长上限（s）
 NO_LINE_RE = re.compile(r"台词：\s*无(?![\u4e00-\u9fffA-Za-z0-9])")
 DIALOGUE_RE = re.compile(r"台词：\s*(?!无(?![\u4e00-\u9fffA-Za-z0-9]))")
 
+# ---- C1b 台词字数 ÷ 镜长（2026-12-09 · 2.0/2.5 通用 · 用户裁定「5 秒念 6 字 / 1 秒塞 8 字」）----
+# 病根：台词只锁了「语气位」，从未锁「字数 ÷ 镜长」。实测 2.0 稿同时出现两种倒挂——
+#   ≤1.2s 塞 7 字（模型必吞字、口型对不上）与 ≥4.5s 只念 6 字（画面僵成 talking head），
+#   机检全程无感。字数只数**引号内的口播文本**，【角色（语气）：…】里的角色名与语气位不算。
+# 引号字符类用 chr() 拼装：中文引号（“「『 / ”」』）+ ASCII 双引号。
+# 不用字面量，避免源码里出现裸双引号把字符串本身截断。
+_Q_OPEN = "".join(map(chr, (0x201C, 0x300C, 0x300E, 0x22)))
+_Q_CLOSE = "".join(map(chr, (0x201D, 0x300D, 0x300F, 0x22)))
+_QUOTED_RE = re.compile("[" + _Q_OPEN + "]([^" + _Q_CLOSE + "]*)" + "[" + _Q_CLOSE + "]")
+
+
+def _dlg_quoted(line):
+    """取镜行 `台词：` 字段内的全部引号内容（真正的口播文本），拼接返回。
+
+    无引号的旧式写法退化为「剥掉【角色（语气）：】外壳与括号注后取剩余」。
+    """
+    i = line.find("台词：")
+    if i < 0 or NO_LINE_RE.match(line, i):
+        return ""
+    field = line[i + 3:]
+    quoted = _QUOTED_RE.findall(field)
+    if quoted:
+        return "".join(quoted)
+    field = re.sub(r"^[^\u3011]*\u3011", "", field)                 # 去掉 【角色（语气）：】
+    field = re.sub(r"[\uff08(][^\uff09)]*[\uff09)]", "", field)     # 去掉括号注
+    return re.sub(r"[\u3010\u3011\[\]\u300c\u300d]", "", field).strip()
+
+
+def _dlg_cn_count(line):
+    """口播汉字的纯字数（不含标点、不含角色名与语气位）。"""
+    return len(re.findall(r"[\u4e00-\u9fff]", _dlg_quoted(line)))
+
+
+_DLG_SPK_RE = re.compile(
+    r"台词：\s*(?:\u3010|\u300c)?([^\uff08(:\uff1a\uff0c,\u3002\uff1b;\u3011\s]{1,12})")
+
+
+def _dlg_speaker(line):
+    """取说话人名（台词字段头部，截止于语气括号/冒号/标点）。无台词返回空串。"""
+    i = line.find("台词：")
+    if i < 0 or NO_LINE_RE.match(line, i):
+        return ""
+    m = _DLG_SPK_RE.search(line, max(0, i - 1))
+    return (m.group(1).strip() if m else "")
+
 # ---- 融合规则补载体组（2026-10-10 并入）----
 # 病因（本次诊断结论）：外部包融合进来的 11 条规则此前**只存在于散文细则**，无任何执行载体——
 #   "规则写了、执行时不生效"，只能靠事后人眼发现。本组把可机检的那部分钉进出稿门禁，
@@ -421,8 +466,8 @@ DIALOGUE_RE = re.compile(r"台词：\s*(?!无(?![\u4e00-\u9fffA-Za-z0-9]))")
 # 落点：C11b 段缝末镜定格缺失 · C17c 站位无背景锚点 · C18f 景别幅度越界 ·
 #       C20e 过肩左右前景写反/缺前景 · C25c AIGC 假表演词 · C12b 跨项目污染
 # C11b 末镜定格：段末镜行内须含定格类词（产出可截帧的定格尾帧）
-TAIL_FREEZE_WORDS = ("定格", "定住", "静止", "顿住", "凝住", "定镜收束")
-# ★2026-10-18 修（粉丝实测）：D锁②换机位硬切**法定不写末 1 秒定格**，末镜写「接口余量」保留运动
+TAIL_FREEZE_WORDS = ("定格", "定住", "静止", "顿住", "凝住", "稳停", "定镜收束")
+# ★2026-10-18 修（粉丝实测）：D锁①换机位硬切**法定不写末 1 秒定格**，末镜写「接口余量」保留运动
 #   （segment-splicing.md §四·甲）。旧版把「硬切」误放进 TAIL_FREEZE_WORDS，导致双向误判——
 #   ②末镜写「硬切」→ 假 PASS（撞进定格词表，其实没定格）；②末镜只写「接口余量」→ 假 FAIL（报警）。
 #   现将「硬切」移出定格词表，另立豁免词表：命中即按②执行，C11b 不报。
@@ -481,7 +526,10 @@ CAM_FAMILIES = {
     # ★摇/移族同义词补全（2026-10-12 修复）：官方示例 历史示例稿 镜行头写
     #   「快速平摇」「平摇」，原词表只有「摇镜」→ C18g 连报 2 条"镜行未标注运镜"假告警。
     #   这类"方向+摇/移"复合词是中文分镜稿的高频写法，缺一个就误报一条。
-    "平摇": "摇", "横摇|急摇|仰摇|俯摇|上摇|下摇": "摇", "直摇": "摇", "摇摄": "摇", "纵摇": "俯仰", "跟摇": "跟",
+    "平摇": "摇", "横摇": "摇", "急摇": "摇", "仰摇": "俯仰", "俯摇": "俯仰", "直摇": "摇", "摇摄": "摇", "纵摇": "俯仰", "跟摇": "跟",
+    # ★V9.0.0 补全（共享 16 运镜库全覆盖 + 拆开旧版管道符字面键 BUG）：
+    "短跟": "跟", "侧跟": "跟", "背跟": "跟", "退拍": "拉", "后撤": "拉",
+    "焦点转移": "移焦", "拉焦": "移焦", "Rack Focus": "移焦", "长焦压缩": "固定", "前景掠过": "横移",
     "侧移": "横移", "斜移": "横移", "前移": "推", "后移": "拉", "推移": "推", "拉升": "拉",
     "跟随": "跟", "跟移": "跟",
     "跟拍": "跟", "跟移": "跟", "摇镜": "摇", "俯仰": "俯仰", "上摇": "俯仰", "下摇": "俯仰",
@@ -1109,6 +1157,11 @@ def _c23_decls(block_text):
     for m in C23_NUM_RANGE.finditer(block_text):
         a, b = float(m.group(1)), float(m.group(2))
         decls.setdefault("光比", []).append((min(a, b), max(a, b)))
+    if "光比" not in decls:
+        for m in re.finditer(r"光比\s*1\s*[:：]\s*(\d+(?:\.\d+)?)\s*(?:[~～\-–—到至]\s*1\s*[:：]\s*(\d+(?:\.\d+)?))?", block_text):
+            a = float(m.group(1))
+            b = float(m.group(2)) if m.group(2) else a
+            decls.setdefault("光比", []).append((min(a, b), max(a, b)))
     for m in C23_MM_RANGE.finditer(block_text):
         decls.setdefault("镜头", []).append((int(m.group(1)), int(m.group(2))))
     for m in C23_FPS_RANGE.finditer(block_text):
@@ -1137,8 +1190,7 @@ def _c23_check(text, style_source=None):
     has_s9 = bool(_m9)
     if not has_s8:
         issues.append("C23a 缺段8【STYLE｜视觉风格 · 全片锁死】——I 画风锁未落地（选卡/默认卡后由系统生成）")
-    if not has_s9:
-        issues.append("C23a 缺段9【PERFORMANCE｜表演与动作 · 全片锁死】")
+    # ★V9.0.0 纯视觉提纯：24 张影调美术卡彻底取消段 9【PERFORMANCE】注入，不再强制要求段 9
 
     def _block(tag):
         m = re.search(r"(?m)^" + re.escape(tag), text)
@@ -1152,9 +1204,9 @@ def _c23_check(text, style_source=None):
     perf_block = _block("【PERFORMANCE")
 
     decls = _c23_decls(style_block + "\n" + perf_block)
-    for k in ("光比", "镜头"):
+    for k in ("光比",):
         if has_s8 and k not in decls:
-            issues.append(f"C23a 段8 缺少可解析的「{k}」区间声明（如 光比 [1:6, 1:10] / 镜头 [21mm, 28mm]）")
+            issues.append(f"C23a 段8 缺少可解析的「{k}」区间声明（如 光比 [1:5, 1:9]）")
     for bad in ["适度的光比", "较强的反差", "适中的饱和度", "合适的景深"]:
         if bad in style_block:
             issues.append(f"C23a 段8 出现不可解析的模糊表述「{bad}」——槽位必须写量化区间")
@@ -1178,7 +1230,10 @@ def _c23_check(text, style_source=None):
                 shot_blocks.append(cur)
             _sid = m.group(1) or m.group(2) or "镜头"
             cur = {"id": _sid, "text": m.group(3)}
-        elif cur is not None and ln.strip() and not ln.startswith("【"):
+        elif cur is not None and ln.strip().startswith(("【", "```", "## ", "> ")):
+            shot_blocks.append(cur)
+            cur = None
+        elif cur is not None and ln.strip():
             cur["text"] += " " + ln.strip()
     if cur:
         shot_blocks.append(cur)
@@ -1388,41 +1443,245 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         _d = round(max((e for _s, e, _l in _tr_seg), default=0), 2)
         if _d > LIMITS[model] + 0.01:
             issues.append(f"C1 [{_sn}] 段时长 {_d}s 超 {model} 上限 {LIMITS[model]}s")
-        if model == "2.5":
-            _slowmo_shots = []
-            for _s, _e, _ln in _tr_seg:
-                _line_txt = text.splitlines()[_sb + _ln - 2] if (_sb + _ln - 2) < len(text.splitlines()) else ""
-                if re.search(r"慢动作|升格", _line_txt):
-                    _slowmo_shots.append((_s, _e))
-            if len(_slowmo_shots) > 1 or any(_s < 20.0 for _s, _ in _slowmo_shots):
-                warns.append(f"C1b-SLOWMO [{_sn}] 2.5 前20s出现慢动作或全段慢动作超过1处（实测前段给慢动作会导致7~8秒拖沓，建议前20s 1:1 实速、全段仅留1处2~3s升格）")
+        # ★ 2026-12-09 模型对齐（用户裁定 · 2.0 与 2.5 彻底拉平）：
+        #   以下「开场进词 / 防拖沓 / 防节拍器 / 防道具复原 / 台词语速 / 跨段接缝」判据
+        #   原先整块罩在 `if model == "2.5":` 之下，2.0 稿等于**零检**——实测 2.0 十段稿
+        #   「开场 5s 走来走去不说话」「1s 塞 8 字」「5s 只念 6 字」「跨段逗号劈句」
+        #   全部漏判，脚本仍报 PASSED。模型差异只应影响「单段上限 / 5s 粒度 / 顿挫词」，
+        #   节奏与防生硬铁律必须双版本同权。
+        _is_ambient_exempt = bool(re.search(r"衔接段|过渡段|过场段|空镜段|一镜到底|悲情慢镜|静场宣判", _st))
+        _seg_shot_lines = [
+            text.splitlines()[_sb + _ln - 2] if (_sb + _ln - 2) < len(text.splitlines()) else ""
+            for _s, _e, _ln in _tr_seg
+        ]
+        # -- C1b-SLOWMO 长升格 / 慢动作过载 --
+        _slowmo_shots = [(st_, en_) for (st_, en_, _ln), _lt in zip(_tr_seg, _seg_shot_lines)
+                         if re.search(r"慢动作|升格", _lt)]
+        if len(_slowmo_shots) > 2 or any((en_ - st_) > 2.0 for st_, en_ in _slowmo_shots):
+            warns.append(f"C1b-SLOWMO [{_sn}] 检测到长升格/慢动作过载（默认禁用 2~3s 长升格慢镜；"
+                         "受击瞬停仅允许全段 ≤2 处 × 0.2s，避免节奏拖沓）")
+        # -- C1b-PACING-SLOW 文武严格分轨（打斗段 1s 起步+0.2-0.5s 冲刺帧防慢放；文戏段 2.5-4.5s 主镜+~1s 快速切回人物）--
+        if not _is_ambient_exempt:
+            _is_combat_seg = _combat_on(_st, combat)
+            if _is_combat_seg:
+                _pacing_slow = ((model == "2.6" and _d >= 40.0 and len(_tr_seg) < 22)
+                                or (28.0 <= _d < 40.0 and len(_tr_seg) < 16)
+                                or (24.5 <= _d < 28.0 and len(_tr_seg) < 13)
+                                or (model == "2.0" and _d >= 14.0 and len(_tr_seg) < 8))
+                if _pacing_slow:
+                    _avg_s = round(_d / max(len(_tr_seg), 1), 2)
+                    issues.append(f"C1b-COMBAT-SLOW [{_sn}] 打斗段 {_d}s 仅 {len(_tr_seg)} 镜（均镜 {_avg_s}s 过慢，视频模型会自动降速变慢动作/悬空定格！打斗轨起步约 1s、冲刺/瞬击帧 0.2–0.5s，推荐 30s 16–26 镜 / 15s 8–14 镜）")
+            else:
+                _pacing_slow = ((model == "2.6" and _d >= 40.0 and len(_tr_seg) < 9)
+                                or (28.0 <= _d < 40.0 and len(_tr_seg) < 6)
+                                or (24.5 <= _d < 28.0 and len(_tr_seg) < 5)
+                                or (model == "2.0" and _d >= 14.0 and len(_tr_seg) < 4))
+                if _pacing_slow:
+                    _avg_s = round(_d / max(len(_tr_seg), 1), 2)
+                    warns.append(f"C1b-PACING-SLOW [{_sn}] 文戏段 {_d}s 仅 {len(_tr_seg)} 镜（均镜 {_avg_s}s 偏慢；"
+                                 "文戏主镜 2.5–4.5s 穿插 ~1s 反应/切镜立马回主讲人，推荐 2.6 45s 10–16 镜 / 2.5 30s 7–12 镜 / 2.0 15s 4–7 镜）")
+        # -- C1b-OPEN-EMPTY 开场哑剧（2026-12-09 升级：不只看纯风景空镜）--
+        #   凡本段含台词，从 00:00 起连续无台词 ≥3.0s（静默走路 / 踢石子 / 下台阶 / 摆造型）
+        #   一律报——短剧第一句台词零删减，第 1 镜 0–2s 必须边动作边直接开口。
+        if not _is_ambient_exempt:
+            _first_dlg_s = next((st_ for (st_, _e, _ln), _lt in zip(_tr_seg, _seg_shot_lines)
+                                 if DIALOGUE_RE.search(_lt)), None)
+            # 纯打斗段豁免（2026-12-09 · 落实「非纯打斗」口径）：
+            #   动作段全程无台词属正常形态；只有一声「压死他」式喝令、其余全是动作的段，
+            #   不该拿「开场没进词」去卡它。判据：combat 命中 且 全段台词 ≤1 条。
+            #   ≥2 条的段说明是「带对白的冲突戏」，规则照常生效（判据不因此放水）。
+            _dlg_n_seg = sum(1 for _lt in _seg_shot_lines if DIALOGUE_RE.search(_lt))
+            _pure_combat = _combat_on(_st, combat) and _dlg_n_seg <= 1
+            if _first_dlg_s is not None:
+                _open_pre_txt = "\n".join(_lt for (st_, _e, _ln), _lt in zip(_tr_seg, _seg_shot_lines) if st_ < _first_dlg_s)
+                _open_is_pure_empty = bool(re.search(r"空镜|无人物|风景|飞鸟|云海|远景定场", _open_pre_txt))
+                if not _pure_combat and (_first_dlg_s >= 5.0 or (_first_dlg_s >= 3.0 and _open_is_pure_empty)):
+                    warns.append(f"C1b-OPEN-EMPTY [{_sn}] 段首 {_first_dlg_s:.1f}s 连续无台词"
+                                 "（防 AI 拖出连续数秒至十几秒空镜/哑剧）——纯空镜开场限 <3s，带强动作入场限 <5s 内必须开口")
+                elif not _pure_combat and len(_tr_seg) >= 2:
+                    _pre_shots = [(_st0, _en0, _lt0) for (_st0, _en0, _), _lt0 in zip(_tr_seg, _seg_shot_lines) if _st0 < _first_dlg_s]
+                    _wide_re = re.compile(r"全景|远景|大远景|空镜|航拍|俯瞰")
+                    if len(_pre_shots) >= 2 and all(_wide_re.search(_lt0) for _, _, _lt0 in _pre_shots[:2]):
+                        issues.append(f"C1b-OPEN-EMPTY [{_sn}] 开篇开口前连切 {len(_pre_shots)} 镜全景/远景铺垫——"
+                                     "文戏开篇最多 1 镜定场或直接落人开口，不要连给全景+远景拖慢入戏")
+            elif _sn == "段1" and not _pure_combat and len(_tr_seg) >= 2:
+                # 逐段模式下每单元都被重新编号成「段1」，故本分支不能只看段名，
+                # 必须靠 _pure_combat 把纯打斗段挡在外（否则段8 这种全动作段必假报）。
+                _first2_end = _tr_seg[1][1]
+                _first2_txt = "\n".join(_seg_shot_lines[:2])
+                if _first2_end >= 4.0 and re.search(r"空镜|无人物|风景|飞鸟|云海|背影|群演|弟子列队", _first2_txt):
+                    warns.append(f"C1b-OPEN-EMPTY [{_sn}] 开场前 {_first2_end:.1f}s 连续无人声空镜/风景铺垫"
+                                 "（短剧开场 0–6s 内必须有人声或强冲突动作入画，宏大场景请直接做人物大背景）")
+        # -- C1b-DRAG-WORDS 降速副词 --
+        if not _is_ambient_exempt:
+            _drag_hits = sum(len(re.findall(r"缓缓|慢慢|慢条斯理|徐徐|渐渐|停顿片刻", _lt)) for _lt in _seg_shot_lines)
+            if _drag_hits >= 3:
+                warns.append(f"C1b-DRAG-WORDS [{_sn}] 段内累计 {_drag_hits} 处降速副词（缓缓/慢慢/徐徐/停顿片刻），"
+                             "易触发视频模型慢动作感；请改用利落实意动词（切勿往正文塞入剪辑元词）")
+        # -- C1b-OTS-OVERUSE 过肩过量 --
+        _ots_cnt = sum(1 for _lt in _seg_shot_lines if re.search(r"过肩|OTS", _lt))
+        if _ots_cnt > 2:
+            warns.append(f"C1b-OTS-OVERUSE [{_sn}] 单段过肩镜（OTS）达 {_ots_cnt} 镜"
+                         "（建议封顶 ≤2 镜且 ≤3s，≥75% 用干净单人斜侧 45° 近景/反打，防左右站位与背景混乱）")
+        # -- C1b-CAM-MONOTONE 防运镜单调复读（V9.0.0 · 2.0 与 2.5 双版本生效）--
+        if not _is_ambient_exempt and len(_seg_shot_lines) >= 5:
+            _cam_rx = re.compile(r"(焦点转移|拉焦|前导倒退跟拍|倒退跟拍|横移揭示|后拉揭示|低位仰摇|由下而上仰摇|视线摇镜|半环绕|环绕|长焦压缩|急速变焦|光学变焦|滑动变焦|升降|俯仰|退拍|后撤|急推|突进推|窒息缓推|缓推|微推|缓拉|拉远|短跟|跟拍|横摇|摇镜|横移|竖移|手持微动|手持晃动|手持|固定锁|固定)")
+            _cam_seq = []
+            for _lt in _seg_shot_lines:
+                _head_c = _lt.split("画面主体")[0] if "画面主体" in _lt else _lt[:80]
+                _mc = _cam_rx.search(_head_c)
+                if _mc:
+                    _cam_seq.append(_mc.group(1))
+            if len(_cam_seq) >= 5:
+                _uniq_cams = set(_cam_seq)
+                _basic_only = _uniq_cams.issubset({"固定", "固定锁", "缓推", "微推"})
+                _max_run, _cur_run = 1, 1
+                for _ci_c in range(1, len(_cam_seq)):
+                    if _cam_seq[_ci_c] == _cam_seq[_ci_c - 1]:
+                        _cur_run += 1
+                        _max_run = max(_max_run, _cur_run)
+                    else:
+                        _cur_run = 1
+                if (len(_uniq_cams) < 3 and _basic_only) or _max_run >= 4:
+                    warns.append(f"C1b-CAM-MONOTONE [{_sn}] 段内运镜偏单调（共 {len(_cam_seq)} 镜仅用 {len(_uniq_cams)} 种，最长连用 {_max_run} 镜）——请从总控统一运镜主库（wenxi-wuxi-storyboard-logic.md §4.1.5）调取焦点转移/前导倒退跟拍/横移揭示/后拉揭示/低位仰摇/视线摇镜/半环绕等丰富视听层次")
+        # -- C1b-20-SLOWMO Seedance 2.0 禁残留 96fps/慢镜/升格（V9.0.0 堵漏 · FAIL）--
+        if model == "2.0":
+            _slow_hits = []
+            for _sline in _st.splitlines():
+                if _sline.strip().startswith("【强制禁止项】"):
+                    continue
+                for _ms in re.finditer(r"(96fps|120fps|慢镜|升格|慢动作)", _sline, re.I):
+                    _pre = _sline[max(0, _ms.start() - 4):_ms.start()]
+                    if not re.search(r"[禁无非免不]", _pre):
+                        _slow_hits.append(_ms.group(1))
+            if _slow_hits:
+                issues.append(f"C1b-20-SLOWMO [{_sn}] Seedance 2.0 稿面残留慢镜/高帧率词 {sorted(set(_slow_hits))}——"
+                             "2.0 单段 15s 严禁 96fps/慢镜/升格，请改为正常写实 24fps 节奏（【PERFORMANCE】同步清理）")
+        # -- C1b-METRONOME 等长节拍器（2.5 段 8 镜起判 / 2.0 段 5 镜起判）--
+        if not _is_ambient_exempt and len(_tr_seg) >= (10 if model == "2.6" else (8 if model == "2.5" else 5)):
+            _durs_seg = [round(_e - _s, 2) for _s, _e, _ln in _tr_seg]
+            _run_m = 0
+            for _ds in _durs_seg:
+                if 1.5 <= _ds <= 2.4:
+                    _run_m += 1
+                    if _run_m >= 5:
+                        warns.append(f"C1b-METRONOME [{_sn}] 检测到连续 ≥5 镜落入 1.5–2.4s 等长节拍器区"
+                                     "（建议用 1.0–1.5s 短刀与 2.5–3.5s 走位中景交替，拉出变速呼吸感）")
+                        break
+                else:
+                    _run_m = 0
+        # -- C1b-DLG-MISMATCH 字数 ÷ 镜长倒挂（2026-12-22 全镜长 6 字/秒硬上限）--
+        #   正常口播不超过 6 字/秒即 OK；超 6 字/秒必念不完吞尾；≥4.5s 只念 ≤7 字画面僵死。
+        for (st_, en_, _ln), _lt in zip(_tr_seg, _seg_shot_lines):
+            _dcn = _dlg_cn_count(_lt)
+            if not _dcn:
+                continue
+            _dur_s = round(en_ - st_, 2)
+            _cps = _dcn / max(_dur_s, 0.1)
+            if _dur_s <= 1.2 and _dcn >= 7:
+                issues.append(f"C1b-DLG-MISMATCH [{_sn}] 镜 {st_:.1f}–{en_:.1f}s 仅 {_dur_s}s 却塞 {_dcn} 字台词"
+                             "（>6 字/秒必吞字）——拉长至 ≥2s 或精简台词")
+            elif _dur_s > 1.2 and _cps > 6.0:
+                _max_ok = max(4, int(_dur_s * 5.5))
+                issues.append(f"C1b-DLG-MISMATCH [{_sn}] 镜 {st_:.1f}–{en_:.1f}s（{_dur_s}s）塞入 {_dcn} 字"
+                             f"（{_cps:.1f} 字/秒 > 6.0 上限，角色会念不完吞尾！）——请压至 ≤{_max_ok} 字或拉长镜长")
+            elif _dur_s >= 4.5 and _dcn <= 7:
+                warns.append(f"C1b-DLG-MISMATCH [{_sn}] 镜 {st_:.1f}–{en_:.1f}s 长达 {_dur_s}s 只念 {_dcn} 字"
+                             "（画面僵死拖沓）——压至 2–3s 或改为一动作/反应镜")
+        # -- C1b-CROSS-SEG-SPLIT 段末劈句（2026-12-09 新增）--
+        #   声段跨镜只允许发生在**同一段内**；段末台词必须以完整句末标点收尾，
+        #   禁逗号/顿号悬空截断并指望下一段接——2.0 无首尾帧，跨段续句必断气。
+        _last_dlg_line = next((_lt for _lt in reversed(_seg_shot_lines) if DIALOGUE_RE.search(_lt)), "")
+        _last_payload = _dlg_quoted(_last_dlg_line).strip()
+        if _last_payload and re.search(r"[，、]$", _last_payload):
+            warns.append(f"C1b-CROSS-SEG-SPLIT [{_sn}] 段末台词以「{_last_payload[-1]}」悬空截断"
+                         "（声段跨镜仅限同一段内，跨段必须完整句号/问号/感叹号收尾）")
+        # -- C1b-PROP-HEAL 破损道具自动复原 --
+        _break_idx = next((_idx for _idx, _lt in enumerate(_seg_shot_lines)
+                           if re.search(r"捏碎|摔碎|崩裂|碎成|折断", _lt)), None)
+        if _break_idx is not None:
+            for _j in range(_break_idx + 1, len(_seg_shot_lines)):
+                _lt_after = _seg_shot_lines[_j]
+                if re.search(r"玉简|残玉|玉牌|长剑|令牌|茶杯|信笺", _lt_after) and not re.search(r"锯齿|断口|缺口|半块|残片|碎片|碎块|裂纹|残缺|碎裂", _lt_after):
+                    warns.append(f"C1b-PROP-HEAL [{_sn}] 第{_j+1}镜再次出现已损毁道具但未写死破损几何特征（请写明锯齿断口/半块残片/缺损等，防视频模型向完整参考图自动修复复原）")
+                    break
         if model == "2.0" and "9:16" in _st and 13.0 <= _d <= 16.0:
             if len(_tr_seg) < 5 or len(_tr_seg) > 7:
                 warns.append(f"C2-PACING20 [{_sn}] 2.0 竖屏15s当前 {len(_tr_seg)} 镜（黄金节奏推荐 6 镜·每镜2~3s错落快切，过少偏慢、过多偏碎）")
         if _combat_on(_st, combat):
             _fr_cnt, _fr_dur = 0, 0.0
+            _act_re = re.compile(r"冲|跃|劈|刺|斩|退|闪|滚|踢|砸|挥|扑|格挡|格开|挑|扫|崩|炸|碎|贯|撞|拍|踢|翻")
             for _s, _e, _ln in _tr_seg:
                 _line_txt = text.splitlines()[_sb + _ln - 2] if (_sb + _ln - 2) < len(text.splitlines()) else ""
-                if re.search(r"持剑|平举|稳固不移|对峙|凝视|不动", _line_txt) and not re.search(r"冲|跃|劈|刺|斩|退|闪|滚|踢|砸|挥|扑", _line_txt):
+                _is_silent = bool(NO_LINE_RE.search(_line_txt)) or ("台词：" not in _line_txt)
+                _no_act = not bool(_act_re.search(_pic_only(_line_txt)))
+                if _is_silent and _no_act:
                     _fr_cnt += 1
                     _fr_dur += (_e - _s)
                 else:
-                    if _fr_cnt >= 3 and _fr_dur >= 10.0:
-                        warns.append(f"C86-FREEZERUN [{_sn}] 连续 {_fr_cnt} 镜（{_fr_dur:.1f}s）无位移持械对峙，易渲染成10秒定格")
+                    if _fr_cnt >= 3 and _fr_dur >= 6.0:
+                        issues.append(f"C86-FREEZERUN [{_sn}] 打斗段连续 {_fr_cnt} 镜（{_fr_dur:.1f}s）既无攻防动作又无台词（站桩瞪眼/空镜拖尾），易渲染成莫名停手定格！")
                     _fr_cnt, _fr_dur = 0, 0.0
-            if _fr_cnt >= 3 and _fr_dur >= 10.0:
-                warns.append(f"C86-FREEZERUN [{_sn}] 连续 {_fr_cnt} 镜（{_fr_dur:.1f}s）无位移持械对峙，易渲染成10秒定格")
-        # C1b 分段粒度（2.5 专属）：默认 25~30s 吃满上限，禁碎段
-        if model == "2.5":
-            # ★P6.3 豁免：衔接段/过渡段/过场段/空镜段——用户明确的「段间过渡」产物，
-            #   本来就是几秒的短段（4~8s），拿「25~30s 吃满上限」去卡它等于禁止做过渡。
-            #   识别位：段标题与段缝说明区（段首 240 字）。
+            if _fr_cnt >= 3 and _fr_dur >= 6.0:
+                issues.append(f"C86-FREEZERUN [{_sn}] 打斗段连续 {_fr_cnt} 镜（{_fr_dur:.1f}s）既无攻防动作又无台词（站桩瞪眼/空镜拖尾），易渲染成莫名停手定格！")
+        # -- C1b-WIDE-MISSING-CHR 全景/大远景镜行漏点名在场角色（硬 FAIL）--
+        _seg_chrs = sorted(set(re.findall(r"@CHR-\d+", _st)))
+        if len(_seg_chrs) >= 2:
+            _vague_grp_re = re.compile(r"双翼|两翼|众人|几人|几名弟子|其余人|一众")
+            for _s, _e, _ln in _tr_seg:
+                _ltxt = text.splitlines()[_sb + _ln - 2] if (_sb + _ln - 2) < len(text.splitlines()) else ""
+                _lpic = _pic_only(_ltxt)
+                if (re.search(r"全景|大全景|远景|大远景", _lpic) and not re.search(r"中全景", _lpic)
+                        and not re.search(r"空镜|无人物|单人", _lpic)):
+                    _mentioned = set(re.findall(r"@CHR-\d+", _lpic))
+                    _vague_hit = _vague_grp_re.search(_lpic)
+                    if _vague_hit or (len(_mentioned) > 0 and len(_mentioned) < len(_seg_chrs)):
+                        _miss_chrs = [c for c in _seg_chrs if c not in _mentioned]
+                        issues.append(
+                            f"C1b-WIDE-MISSING-CHR [{_sn}] 全景/远景镜 {_s:.1f}–{_e:.1f}s 漏点名在场人物"
+                            f"（{'命中模糊群称「' + _vague_hit.group(0) + '」；' if _vague_hit else ''}缺 {'、'.join(_miss_chrs)}）——"
+                            "全景必须逐个点名全部在场 @CHR 与方位，否则视频模型会吞掉未点名人物！"
+                        )
+        # -- C1b-HARDCUT-FREEZE 换机位硬切（D锁①）严禁写末0.5s定格/接口余量（硬 FAIL）--
+        #   作用域修（2026-12-22）：D 锁① 通常写在稿头制作锁 / 段缝接口（段外），原判据只看段正文 `_st`
+        #   → 真实稿件形态永远不触发（实测漏检）。改为整份文档判定：全稿明写「换机位硬切/D锁①」且
+        #   未写「尾帧定格承接/D锁②」即视为 D 锁①。
+        _explicit_hc = bool(re.search(r"(?:已选|锁定|选定|确认|当前)[^\n]{0,12}(?:①\s*换机位硬切|换机位硬切|D锁①|D锁1)", _raw_text_for_c30))
+        _explicit_fz = bool(re.search(r"(?:已选|锁定|选定|确认|当前)[^\n]{0,12}(?:②\s*尾帧定格承接|尾帧定格承接|D锁②|D锁2)", _raw_text_for_c30))
+        _doc_hardcut = (_explicit_hc and not _explicit_fz) or (
+            bool(re.search(r"换机位硬切|D锁①|D锁1", _raw_text_for_c30))
+            and not bool(re.search(r"尾帧定格承接|D锁②|D锁2", _raw_text_for_c30))
+        )
+        if _doc_hardcut:
+            for _s, _e, _ln in _tr_seg:
+                _ltxt = text.splitlines()[_sb + _ln - 2] if (_sb + _ln - 2) < len(text.splitlines()) else ""
+                if re.search(r"接口余量|末\s*0\.5\s*[s秒].{0,10}(?:稳停|定格)", _ltxt):
+                    issues.append(
+                        f"C1b-HARDCUT-FREEZE [{_sn}] 换机位硬切（D锁①）镜 {_s:.1f}–{_e:.1f}s 误写「接口余量/末0.5s稳停定格」——"
+                        "硬切段应直接演满到最后一帧切镜，写 0.5s 缓冲会导致末尾拖慢僵直！"
+                    )
+        # -- C24d-BAN-OVERLOAD 【强制禁止项】防粉色大象与稀释禁字幕（硬 FAIL）--
+        _ban_m = re.search(r"【强制禁止项】[：:]?([^\n]+)", _st)
+        if _ban_m:
+            _ban_body = _ban_m.group(1).strip()
+            _pe_hit = re.findall(r"分身|复制人|重影|面部变形|角色变形|换脸|变形|肢体穿模|霓虹荧光|油腻高光", _ban_body)
+            if _pe_hit:
+                issues.append(
+                    f"C24d-BAN-OVERLOAD [{_sn}] 【强制禁止项】混入粉色大象词根（{'/'.join(sorted(set(_pe_hit)))}），"
+                    "会反向诱发穿帮并稀释禁字幕！请锁死极简 4 项：画面：禁字幕、禁水印（含 Logo）；音频：禁背景音乐、禁旁白。"
+                )
+        # C1b 分段粒度（2.5 / 2.6 专属）：默认吃满高段长，禁碎段
+        if model in ("2.5", "2.6"):
             _is_link_seg = bool(re.search(r"衔接段|过渡段|过场段|空镜段", _st))
             _is_open_hook = (_sn == "段1") or bool(re.search(r"开场|钩子|序幕", _st))
-            if _d < 12 and not _is_link_seg:
-                warns.append(f"C1b [{_sn}] 段时长 {_d}s < 12s 下限（2.5 建议 25~30s 吃满上限，过短会显著增加段数与段缝；若这是刻意的段间过渡段，请在段标题或段缝说明里写明「衔接段/过渡段」即豁免）")
-            elif 15 < _d < 25 and not _is_link_seg and not _is_open_hook:
-                warns.append(f"C1b [{_sn}] 段时长 {_d}s 落在碎段区（2.5 仅开场钩子段允许 15~24s 紧凑快切，其余段落含高潮段均建议 25~30s 吃满上限）")
+            _top_hint = "5/10/15/20/25/30/35/40/45s" if model == "2.6" else "5/10/15/20/25/30s"
+            _main_hint = "30s~45s" if model == "2.6" else "25s/30s"
+            if _d > 0 and abs(_d - round(_d / 5.0) * 5.0) > 0.01:
+                warns.append(f"C1b-5S [{_sn}] 段总时长 {_d}s 不是 5 秒整数倍（请收口至 {_top_hint} 以兼容整档模型）")
+            if _d < 15 and not _is_link_seg:
+                warns.append(f"C1b [{_sn}] 段时长 {_d}s < 15s 下限（{model} 主段建议 {_main_hint} 吃满上限、开场钩子段取 15s/20s；若这是刻意的段间过渡段，请在段标题或段缝说明里写明「衔接段/过渡段」并取 5s/10s 即豁免）")
+            elif 15 <= _d < 25 and not _is_link_seg and not _is_open_hook:
+                warns.append(f"C1b [{_sn}] 段时长 {_d}s 落在短段区（{model} 仅开场钩子段推荐 15s/20s 紧凑快切，其余主段建议取 {_main_hint} 吃满上限）")
         _n = len(_tr_seg)
         # C2 镜头数上限 —— 对话段例外（2026-10-13 用户实测反馈）：
         #   旧上限「段长÷3s」是为「长镜头/漫剧美学」设的，**会把正反打彻底锁死**——
@@ -1433,19 +1692,36 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         _st_lines = _st.splitlines()
         _is_dlg = _in_dlg(_sb)
         _is_cmb_seg = _combat_on(_st, combat)
-        _div = 2 if (_is_dlg or _is_cmb_seg) else 3
-        _cap = -(-int(_d + 0.5) // _div) or 1
+        # ★2026-12-21 统一 C2 与 wenxi-wuxi-storyboard-logic.md §六（30s 推荐 11-14 镜 / 45s 推荐 15-20 镜）：
+        #   仅纯空镜/纯氛围段收紧到 ÷3s；所有常规文戏/对话/打戏段统一按 ÷2s（30s 上限 15 镜、45s 上限 23 镜、15s 上限 8 镜）
+        _is_ambient_only = bool(re.search(r"空镜段|纯氛围段|过场空镜", _st)) and not (_is_dlg or _is_cmb_seg)
+        if _is_cmb_seg:
+            _div = 0.8
+            _cap = int(_d / 0.8) + 2
+        elif _is_ambient_only:
+            _div = 3
+            _cap = -(-int(_d + 0.5) // 3) or 1
+        else:
+            _div = 2
+            _cap = -(-int(_d + 0.5) // 2) or 1
         if _n > _cap:
             issues.append(f"C2 [{_sn}] 镜头数 {_n} > 段长÷{_div}s 上限 {_cap}"
-                          + ("（对话段按 ÷2s 放宽以支持正反打 / 打戏段按 ÷2s 支持 2~3s 黄金颗粒度细切）" if (_is_dlg or _is_cmb_seg) else ""))
+                          + ("（纯空镜/氛围段按 ÷3s 控节奏）" if _is_ambient_only
+                             else ("（打斗段支持 1s 起步与 0.2–0.5s 冲刺帧快切，上限按 ÷0.8s）" if _is_cmb_seg
+                                   else "（常规文戏/对话段按 ÷2s 放宽以支持正反打及主镜 2.5–4.5s + ~1s 快速切回）")))
+        _min_shot = 3.0 if _is_ambient_only else (0.2 if _is_cmb_seg else 0.8)
+        _max_shot = 3.5 if _is_cmb_seg else 6.0
         for _s, _e, _l in _tr_seg:
             _g = _sb + _l - 1
             if _e <= _s:
                 issues.append(f"C3 第{_g}行 时间码倒挂 {_s}->{_e}")
-            elif _e - _s < (2 if (_is_dlg or _is_cmb_seg) else 3):
-                warns.append(f"C2 第{_g}行 单镜 {round(_e - _s, 2)}s <{2 if (_is_dlg or _is_cmb_seg) else 3}s（碎切风险）")
-            elif _e - _s > 6:
-                warns.append(f"C10 第{_g}行 单镜 {round(_e - _s, 2)}s >6s（talking head 风险：单镜预算 3~5s，长台词按 dialogue-doctor 拆 2~3 镜正反打/反应镜头）")
+            elif _e - _s < _min_shot:
+                warns.append(f"C2 第{_g}行 单镜 {round(_e - _s, 2)}s <{_min_shot}s（碎切风险）")
+            elif _e - _s > _max_shot:
+                if _is_cmb_seg:
+                    warns.append(f"C10 第{_g}行 打斗单镜 {round(_e - _s, 2)}s >3.5s（慢动作/拖沓风险：打斗轨起步约 1s，冲刺/瞬击帧 0.2–0.5s，重击落点 ≤3.0s）")
+                else:
+                    warns.append(f"C10 第{_g}行 单镜 {round(_e - _s, 2)}s >6s（talking head 风险：文戏主镜预算 2.5~4.5s，反应/切镜 ~1s 立马切回主讲人）")
         for (_s1, _e1, _l1), (_s2, _e2, _l2) in zip(_tr_seg, _tr_seg[1:]):
             if abs(_e1 - _s2) > 0.05:
                 _kind = "重叠" if _s2 < _e1 else "断档"
@@ -1462,13 +1738,14 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     _feed, _has_fence = _feed_body(text)
 
     # C4 字符预算（篇级兜底 · 多段文件按段判——一个段 = 一个投喂单元）
+    _max_c = 7500 if model == "2.6" else MAX_CHARS
     if len(_segments_time) > 1:
         for _sn, _sb, _st in _segments_time:
-            if len(_st) > MAX_CHARS:
-                issues.append(f"C4 [{_sn}] {len(_st)} 字符 > 预算 {MAX_CHARS}（多段文件按段判；"
-                              f"段级红线 2.0 ≤3000 字 / 2.5 ≤4000 字见 gate_check.py 闸门3。按 seedance-render-engine 压缩顺序裁删）")
-    elif len(text) > MAX_CHARS:
-        issues.append(f"C4 共 {_raw_len} 字符 > 预算 {MAX_CHARS}（篇级兜底·按整份文件 len() 计；段级字数见 gate_check.py 闸门3。按 seedance-render-engine 压缩顺序裁删）")
+            if len(_st) > _max_c:
+                issues.append(f"C4 [{_sn}] {len(_st)} 字符 > 预算 {_max_c}（多段文件按段判；"
+                              f"段级红线 2.0 ≤3000 字 / 2.5 ≤4000 字 / 2.6 ≤5500 字见 gate_check.py 闸门3。按 seedance-render-engine 压缩顺序裁删）")
+    elif len(text) > _max_c:
+        issues.append(f"C4 共 {_raw_len} 字符 > 预算 {_max_c}（篇级兜底·按整份文件 len() 计；段级字数见 gate_check.py 闸门3。按 seedance-render-engine 压缩顺序裁删）")
 
     # C5 版本语法
     if model == "2.0":
@@ -1481,6 +1758,18 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         # ★审计补丁P1 修：标准七段式稿件用独立【音效】栏承载音效（平台并不要求写成 [SFX:] 行内标记），
         #   旧版见不到 [SFX 就报，属假告警；两栏任一在位即通过。
         warns.append("C5 2.5 建议用 [SFX:] 原生音效标记，或用独立【音效】栏承载")
+
+    # C26-2.6 Seedance 2.6 专项新能力轻检（@视频N用途 / 续写时长口径 / 局部改稿锁定词）
+    if model == "2.6":
+        _vid_refs = sorted(set(re.findall(r"@视频\s*\d+", _feed)))
+        if _vid_refs:
+            _has_vid_role = bool(re.search(r"参考.{0,12}@视频|复刻.{0,12}@视频|动作.{0,12}@视频|运镜.{0,12}@视频|延长.{0,12}@视频|修改.{0,12}@视频|保留.{0,12}@视频|@视频\s*\d+.{0,12}(?:动作|运镜|节奏|发力|构图|画面|延长|修改)", _feed))
+            if not _has_vid_role:
+                warns.append(f"C26-VID-ROLE Seedance 2.6 引用了 {'、'.join(_vid_refs)}，但未说明用途（须写明复刻动作/运镜轨迹/局部改稿/前后续写，禁只丢视频不说明）")
+        if re.search(r"向后延长|向前延长", _feed) and not re.search(r"新增部分|延长\s*\d+\s*[s秒]|延长.{0,4}秒", _feed):
+            warns.append("C26-EXTEND-DUR Seedance 2.6 续写任务建议显式写明「向后/向前延长 Ns」，且生成时长选择新增秒数")
+        if re.search(r"局部改稿|修改原视频|替换原视频|角色替换", _feed) and not re.search(r"保留.{0,12}(?:不变|其余|原画面|构图)", _feed):
+            warns.append("C26-EDIT-LOCK Seedance 2.6 局部改稿建议写明「保留 @视频N 其余画面与构图不变，仅将…改为…」，防止整段重写漂移")
 
     # C6 画幅回填
     # ★段名独立成行兼容（2026-10-12 修复）：原正则要求画幅值与【画幅风格】同在一行，
@@ -1709,7 +1998,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         _ln = text[: _m.start()].count("\n") + 1
         issues.append(
             "C11 第%d行 出现已废止的【接续状态】栏（2026-10-09 废止，残留即 FAIL）——"
-            "段末末 1 秒整秒定格（前置 0.5 秒收束窗）改写进末镜行内，跨段对齐走段缝画面锁" % _ln)
+            "段末收口按 D 锁改写进末镜行内（①换机位硬切写接口余量 0.5s / ②稳停定格写末 0.5s 稳停定格），跨段对齐走段缝画面锁" % _ln)
 
     # C12 否定式硬删除 / 工作流规则词混入
     # 判据收窄两点（否则正常台词/表演描写会被误报，WARN 一多就没人看了）：
@@ -1732,7 +2021,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     _feed_probe = "\n".join(
         re.sub(r"（[^（）]*?(?:换机位|硬切|切景别|转场|J-?cut|L-?cut|声先画后|音桥)[^（）]*?）", "", _ln)
         for _ln in _feed.splitlines())
-    workflow = re.findall(r"末态继承|拼接节点|换机位|同机位硬接|可变数据|每段重写|每段更新", _feed_probe)
+    workflow = re.findall(r"末态继承|拼接节点|换机位|同机位硬接|可变数据|每段重写|每段更新|导演戏核思考单|分镜导演视听意图单|为了表达|(?<![A-Za-z0-9])[DV][1-5](?:｜|动机|钩子|布局|视角|意图)", _feed_probe)
     if workflow:
         warns.append(f"C12 工作流规则名词混入投喂正文 {sorted(set(workflow))}——投喂正文只写「画面长什么样」，规则由执行者应用（末态继承/换机位等不进稿）")
     # C12 转场术语（2026-10-13 体检修复 A1）：文档三处声称拦、机检词表曾未覆盖 → 补机检兜底。
@@ -1873,7 +2162,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
             if hit:
                 warns.append(f"C16a 第{ln_i}行 语气错位：画面段出现声音词 {sorted(set(hit))}——"
                              "声音词会被模型当视觉信息渲染（画出一张冷笑的脸），应移入台词语气位 "
-                             "`台词：【角色（语气）：“…”】`（model-adapters §5.2）")
+                             "`台词：角色（语气）：“…”`（model-adapters §5.2，禁外层【】防烧字幕）")
             tm = TONE_TAG_RE.search(line[di:])
             if tm is None:
                 miss.append(ln_i)
@@ -1889,10 +2178,14 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                     warns.append(f"C16d 第{ln_i}行 道具动作与语气冲突：「{am.group(0)}」×语气「{tw[0]}」——"
                                  "闲适把玩配不上宣判/强情绪时刻（实测出戏：正俯视宣判台词还在把玩玉佩）。"
                                  "换成贴合语气的动作：攥紧/捏住/垂手握着（model-adapters §5.0.3）")
+        if model in ("2.5", "2.6"):
+            _sub_br = [ln_i for ln_i, line, di in _dlg if "台词：【" in line[di:di+6]]
+            if _sub_br:
+                issues.append(f"C1b-SUBTITLE-BRACKET 检出 {len(_sub_br)} 处台词外层用了【】包裹（Seedance 2.5 官方语法中【】= 烧录屏幕字幕，实测会直接把台词印在画面底部！请去掉【】，改写为 台词：@角色（语气）：“……”）")
         if len(miss) / len(_dlg) > TONE_MISS_RATIO:
             warns.append(f"C16b 语气缺失：{len(miss)}/{len(_dlg)} 条台词未带语气位"
                          f"（缺失率 {len(miss)/len(_dlg):.0%} > 阈值 {TONE_MISS_RATIO:.0%}）——"
-                         "台词应写 `台词：【角色（语气）：“…”】`；2.0/2.5 同规格必写，"
+                         "台词应写 `台词：角色（语气）：“…”`（禁外层【】防烧字幕）；2.0/2.5 同规格必写，"
                          "缺语气会让声音与表情一并扁平（官方点名 tone_qualifiers）")
 
     # C17 摆位必入画（model-adapters §5.0.1 人物账连续）· 2026-10-10 逐段化
@@ -2081,6 +2374,20 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                        "——观众读作「跳了一段」（法则 20·②b / segment-splicing.md §四·补二）。"
                        "补法：前 1~2 秒写「自画面外走入画框 / 从里屋跨门槛进来 / 声先入」等")
 
+    # C1b-CROSS-SEG-SAME 跨段同人硬接（2026-12-09 新增 · 2.0/2.5 通用）
+    # 病根：段末 A 说完，下段首镜又是 A 直接连说——中间零过渡，观众读作「同一段被切坏了」。
+    #   2.0 无首尾帧接力，这种接法等于把两段拼成一段，白多花一次生成钱还倒扣节奏。
+    # 判据：上段**最后一条台词**的说话人 == 下段**第一条台词**的说话人 → WARN。
+    #   切分点应落在动作落点 / 听者反击 / 新事件切入（segment-splicing.md §四·补三）。
+    for (_n1, _b1, _l1, _blk1, _p1, _s1, _d1), (_n2, _b2, _l2, _blk2, _p2, _s2, _d2) \
+            in zip(seg_zw, seg_zw[1:]):
+        _spk1 = _dlg_speaker(_d1[-1][1]) if _d1 else ""
+        _spk2 = _dlg_speaker(_d2[0][1]) if _d2 else ""
+        if _spk1 and _spk1 == _spk2:
+            warns.append(f"C1b-CROSS-SEG-SAME（{_n1}→{_n2}）跨段同人硬接：上段末条台词与下段首条台词"
+                         f"同为「{_spk1}」，中间零过渡——切分点须落在动作落点/听者反击/新事件切入，"
+                         "严禁同人说完接着连说")
+
     # C27 对话戏节奏与台词密度下限（2026-10-13 新增 · 用户实测反馈）
     # 病根：包内此前**只有上限、没有下限**——§一 语速档、§一·补二 密度表、闸门2、闸门3 全在防"超载"。
     #       结果：描述是"必须写"、台词是"可以少写" → 被牺牲的必然是台词；且切镜按"内容块"切而非
@@ -2090,7 +2397,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     # 判据（**只对对话段生效**，非对话段一律跳过、绝不误报）：
     #   C27a 段落类型信号缺失（无"对话/空镜/打斗"任一可识别标记）→ 不报（无法判定，交给人工）
     #   C27b 对话段台词密度 < 2.0 字·秒⁻¹（15s 段 < 30 字）→ WARN
-    #   C27c 对话段开口次数 < 6 次/15s（按段长等比折算，下限 3）→ WARN
+    #   C27c 对话段开口次数 < 3 次/15s（按段长等比折算，下限 3）→ WARN
     #   C27d 同一说话人连续占据 ≥2 个完整镜行开口 → WARN（站桩式对话）
     #        ※P8（2026-10-24）：镜内出现 ≥2 个不同说话人 = 已换嘴，豁免并打断连排
     # 豁免（**2026-10-13 用户补充「灵活、服务剧情」后扩写**）：
@@ -2185,12 +2492,12 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                          "③ 加上对方回嘴追问；⛔ 禁靠拉长文采凑字"
                          "（对话戏节奏律见 shot-economy-and-acting.md §五·七 · "
                          "密度下限见 dialogue-speed-check.md §一·补三）")
-        # C27c 开口次数下限（15s ≥6 次，等比折算、下限 3）
-        _need_open = max(3, round(_seg_len / 15 * 6))
+        # C27c 开口次数下限（15s ≥3 次，等比折算、下限 3；防站桩长念白，不强逼碎切抢嘴）
+        _need_open = max(3, round(_seg_len / 15 * 3))
         if _open_cnt < _need_open:
             warns.append(f"C27c 对话段开口次数不足（{_n}）：{_seg_len:.0f} 秒仅 {_open_cnt} 次开口"
-                         f"（下限 {_need_open} 次 ≈15 秒 6 次）——正反打来回不够，"
-                         "读起来是「一个人说完另一个人说」的站桩式对话。补法：短句化 + 换嘴切镜 + OS 补位")
+                         f"（下限 {_need_open} 次 ≈15 秒 3 次）——正反打回合过少，"
+                         "容易沦为单人站桩念白。补法：适当拆句 + 换嘴切镜 + OS 补位")
         # C27d 同一说话人连续占据 ≥2 个完整镜行开口（站桩式对话）
         #   镜内换嘴行（__MULTI__）不算独占，且打断连排
         _prev_sp, _run = None, 0
@@ -2222,7 +2529,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     #   没治「识别跳过」。故此处补一条**元告警**：跳过率 100% 且段数 ≥2 → 报「检查未生效」。
     _total_dlg_shots = sum(len(_d) for (_n, _b, _l, _blk, _ppl, _s, _d) in seg_zw)
     if (_c27_seen >= 2 and _c27_ran == 0 and _total_dlg_shots >= _c27_seen * 4
-            and _feed.count("台词：【") < 4):   # ★审计补丁P1：稿内台词密度已达标时不报（识别器自身失效，不该让用户背锅）
+            and len(re.findall(r"台词[：:]\s*(?!无(?:[。\s]|$))", _feed)) < 4):   # ★审计补丁P1：稿内台词密度已达标时不报（识别器自身失效，不该让用户背锅）
         warns.append("C27x 段落类型识别未生效（元告警）：本次 %d 段**全部**被判为非对话段，"
                      "C27b/c/d 与 C28b 一条都没跑——**本次「无 C27/C28 告警」不等于合规**。"
                      "请检查段落是否缺少类型标记（对话 / 空镜 / 打斗 / 转场）；"
@@ -2241,7 +2548,8 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     #   C28c 单句 ≥20 字且句内无任何停顿标点（人说话会断）→ WARN
     # ⛔ 本码只报不改——下游禁改台词；修复须回阶段⑤ 过《台词拟人化过站》。
     C28_BOOKISH = ("是否", "因此", "从而", "鉴于", "予以", "加以", "可否", "何以",
-                   "颇为", "甚为", "以及", "然而", "由于", "进行")
+                   "颇为", "甚为", "以及", "然而", "由于", "进行",
+                   "区区", "凭你也配", "连本带利", "生死不论", "少攀咬", "休得放肆", "胆敢如此", "岂容你")
     C28_PARTICLE = ("啊", "吧", "呢", "嘛", "呗", "啦", "呀", "哦", "咯", "嗯",
                     "唉", "哎", "嘿", "哟", "罢了", "而已")
     C28_PAUSE = ("，", "、", "—", "…", "；", "：", "?", "？", "!", "！")
@@ -2501,7 +2809,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         if _sb_total >= 10:
             # ★审计补丁P1 修：段落类型识别长期失效 → 文戏被当打戏档套用「远/全档下限」，误报越界。
             #   补一条保守判据：段内≥3 句画内台词 → 判文戏，不套打戏档。
-            _dlg18p = sum(1 for _x18p in _sb_txt if "台词：【" in _x18p)
+            _dlg18p = sum(1 for _x18p in _sb_txt if re.search(r"台词[：:]\s*(?!无(?:[。\s]|$))", _x18p))
             _is_cbt = len(COMBAT_SEG_RE.findall("".join(_sb_txt))) >= 3 and _dlg18p < 3
             _bad18p = []
             for _g18p, _gr18p in SHOT_SIZE_GROUPS:
@@ -2866,7 +3174,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
             )
         # C20k 镜头收在手部/道具局部时禁排画内开口台词（实测拉片：写「镜头收在他按剑的右手与剑鞘上」同时排画内台词，模型找不到嘴会强行扭曲塞脸！）
         if re.search(r"收在[^。；]{0,12}(?:右手|左手|手背|手指|剑鞘|剑柄|刀柄)", pic):
-            if "台词：【" in l and not re.search(r"画外音|OS|旁白|心声", l):
+            if re.search(r"台词[：:]\s*(?!无(?:[。\s]|$))", l) and not re.search(r"画外音|OS|旁白|心声", l):
                 warns.append(
                     f"C20k 第{ln_i}行 局部手部/道具镜头排画内台词冲突：画面已推进收在「手部/剑鞘局部」（嘴部不在画内），却排了画内开口台词——"
                     "视频模型为了给台词对口型，会强行把人脸扭曲塞进手部特写！修法：要么镜头停在人物半身/近景含脸，要么台词改标「画外音」或删台词！"
@@ -2889,7 +3197,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         if _tm:
             _dur = (int(_tm.group(3))*60 + int(_tm.group(4))) - (int(_tm.group(1))*60 + int(_tm.group(2)))
             if _dur <= 2 and re.search(r"迈出一步|上前一步|出列|直起身|起身|转身|躬身|弯腰", pic):
-                _dm = re.search(r"台词：【[^】]*?[：:][\x22\u201c]([^\x22\u201d]+)[\x22\u201d]", l)
+                _dm = re.search(r"台词[：:][^\n]*?[：:][\x22\u201c]([^\x22\u201d]+)[\x22\u201d]", l)
                 if _dm and len(_dm.group(1)) >= 5:
                     warns.append(
                         f"C2d 第{ln_i}行 2秒短镜「全身位移+台词」过载：本镜仅 {_dur} 秒，却同时包含全身位移/行礼动作与 {len(_dm.group(1))} 字台词——"
@@ -3281,7 +3589,9 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     # ★审计补丁P1：段末定格是**跨段**判据（要知谁接谁）。--by-segment 逐段跑时每段都是独立单元，
     #   无从判断"末段"，旧行为会对每个单元都报「缺定格」（实测 4 段稿连报 2 条假告警）。
     #   故逐段模式下整段跳过，改由 --whole 整份校验时判。
-    for (_n, _b, _l, _blk, _ppl, _shots, _dlgs) in ([] if globals().get("_BY_SEG") else seg_zw):
+    _hc_src = _raw_text_for_c30
+    _is_doc_hardcut = bool(re.search(r"D锁①|D锁1|换机位硬切", _hc_src)) and not bool(re.search(r"D锁②|D锁2|尾帧定格承接", _hc_src))
+    for (_n, _b, _l, _blk, _ppl, _shots, _dlgs) in ([] if (globals().get("_BY_SEG") or _is_doc_hardcut) else seg_zw):
         if not _shots:
             continue
         _last = _shots[-1][1]
@@ -3289,11 +3599,9 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
             continue  # ★：多段稿的末段之后没有下一段，不需给下段作依据（单段稿仍查，与自测口径一致）
         if (TAIL_FREEZE_WORDS and not any(w in _last for w in TAIL_FREEZE_WORDS)
                 and "空镜" not in _last
-                # ★2026-10-18 修：D锁②换机位硬切豁免——末镜写「接口余量 / 硬切」即按②执行，
-                # ②法定不写末 1 秒定格，报 WARN 会把合法②稿退回改写①（粉丝实测踩坑）。
                 and not any(w in _last for w in SEAM_MARGIN_WORDS)):
             _c11b_miss.append(_n)
-    if not seg_zw:
+    if not seg_zw and not _is_doc_hardcut:
         # 无【画幅风格】分段标记 → 退回整篇单段
         _tlines = [ln for ln in text.splitlines() if TIME_RE.search(ln)]
         if (_tlines and not any(w in _tlines[-1] for w in TAIL_FREEZE_WORDS)
@@ -3301,12 +3609,10 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                 and not any(w in _tlines[-1] for w in SEAM_MARGIN_WORDS)):
             _c11b_miss.append("全文")
     if _c11b_miss:
-        warns.append(f"C11b 段缝末镜缺定格：{_c11b_miss} 的末镜未写定格——段末镜须在行内写"
-                     "「末 1 秒全体保持姿态与站位、动作完全静止、画面定格」"
-                     "（其前 0.5 秒为收束窗：镜头趋缓、人物停止大幅动作），"
-                     "产出可截帧的定格尾帧供下一段作画面依据；"
-                     "空镜结尾豁免；**D锁②换机位硬切亦豁免**——该段末镜改写「接口余量 0.5 秒：保留未收死的运动」，"
-                     "法定不写末 1 秒定格（segment-splicing.md §四·甲）")
+        warns.append(f"C11b 段缝末镜缺定格：{_c11b_miss} 的末镜未写稳停/定格——选择 D锁②末 0.5s 稳停定格承接时，"
+                     "段末镜须在行内写「末 0.5 秒全体保持姿态与站位、动作稳停定格」（12 帧无运动模糊，兼容 0.3–1s 裁切）；"
+                     "空镜结尾豁免；**D锁①换机位硬切（首选推荐）亦豁免**——该段末镜不写稳停定格也不写接口余量，"
+                     "直接落在真实动作或台词尾音上，下一段换景别+换机位硬切（segment-splicing.md §四·甲）")
     # C17c 背景锚点锁缺失——站位连续性的命脉是「人物相对背景不动」，不是画面坐标
     # ⚠️2026-10-14 修复（代码体检）：旧实现 `re.search` 只取**全文第一个**【站位声明】——
     #   段2 起的站位块背景锚点**全部漏检**。改为遍历 seg_zw 的**每段**站位块。
@@ -3329,6 +3635,31 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                      " 未绑定身后/侧后背景物——每名主要人物须绑定身后最可辨识的背景物"
                      "（墙/门/窗/树/柱/家具），跨段不得变位/消失/增生/改比例"
                      "（segment-splicing.md §二 背景锚点锁）")
+    # C1b-BLK-COPY 跨段站位照抄（V9.0.0 堵漏 · FAIL）：相邻两段【站位声明】一字不差（复制粘贴未更新段首状态）
+    if len(seg_zw) >= 2 and not globals().get("_BY_SEG"):
+        _c17g_pairs = []
+        for _idx in range(1, len(seg_zw)):
+            _pn, _pb = seg_zw[_idx - 1][0], re.sub(r"\s+", "", seg_zw[_idx - 1][3] or "")
+            _cn, _cb = seg_zw[_idx][0], re.sub(r"\s+", "", seg_zw[_idx][3] or "")
+            if len(_pb) >= 20 and _pb == _cb:
+                _c17g_pairs.append(f"{_pn}→{_cn}")
+        if _c17g_pairs:
+            issues.append(f"C1b-BLK-COPY 跨段站位照抄：{', '.join(_c17g_pairs)} 相邻两段【站位声明】一字不差——"
+                         "禁止直接复制粘贴上段站位，必须按上段末态更新本段段首实际站位、朝向与手头事务，否则下段开场人物会瞬移倒带")
+    # C1b-FORBID-EMPTY 【强制禁止项】留空拦截（V9.0.0 堵漏 · FAIL）
+    _c12d_empty = []
+    if seg_zw:
+        for (_n, _b, _lines, _blk, _ppl, _shots, _dlgs) in seg_zw:
+            _m_forb = re.search(r"【强制禁止项】[：:]?([^【]*)", "\n".join(_lines))
+            if _m_forb and not _m_forb.group(1).strip():
+                _c12d_empty.append(_n)
+    else:
+        _m_forb = re.search(r"【强制禁止项】[：:]?([^【]*)", text)
+        if _m_forb and not _m_forb.group(1).strip():
+            _c12d_empty.append("全文")
+    if _c12d_empty:
+        issues.append(f"C1b-FORBID-EMPTY 【强制禁止项】留空：{_c12d_empty} 的【强制禁止项】为空——"
+                     "必须写明画风/道具/防穿帮硬禁项（如禁越轴、禁道具自发光、禁现代元素、禁字幕水印），空栏等于防漂移门禁失效")
     # C12b 跨项目污染（占位语 / 样例泄漏 / 调色板默认化——不是「画面长什么样」）
     _cont = sorted({w for w in CONTAMINATION_WORDS if w in _feed})
     if _cont:
@@ -3361,7 +3692,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     C30_REAL_SIG = re.compile(r"写实格斗|现代搏击|近身搏击|警匪|暗杀|擒拿|MMA|八极|咏春|泰拳|拳击|散打|R1\s*写实")
     C30_KINETIC_11 = re.compile(r"蹬地|蹬步|拧胯|转胯|转腰|拧腰|送肩|沉肩|沉腰|重心|屈膝|旋身|拧身|催肘|抖腕|脊柱")
     C30_DEF_IMPACT = re.compile(r"格挡|卸力|闪避|偏头|潜避|架开|拍开|凹陷|弓身|滑退|闷响|震颤|后仰|踉跄|擦痕|崩裂|崩碎|溢血|血沫|音爆环|深壑")
-    C30_VOICE_LOCK = re.compile(r"音色|声线|嗓音|男声|女声|童声|低沉|沙哑|清冷|温润|清脆|磁性|粗粝|醇厚|语速|Hz")
+    C30_VOICE_LOCK = re.compile(r"音色|声线|嗓音|男声|女声|童声|低沉|沙哑|清冷|温润|清脆|磁性|粗粝|醇厚|语速|Hz|Voice|voice")
     # V2.6.0 专属禁词与协议判据
     C30_STATIC_HOLD_RE = re.compile(r"双手横架死封|对撞定格|横架姿势被压|持续相持|架刀互推|贴脸对推|脸贴脸对视")
     C30_FAKE_ATK_RE = re.compile(r"轻松闪过|轻易避开|毫发无损|仅划开衣|仅划破衣")
@@ -3522,12 +3853,28 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                     "请按总控 SKILL.md ★强制读取清单自检规范补齐，证明子技能规则库已实际读取"
                     "（本项在 `--plugin auto` 下判出 R1/R3 打戏档时同样核验）"
                 )
-            if _c27_ran > 0 and _c26_cast_s.strip() and not C30_VOICE_LOCK.search(_c26_cast_s):
+        # ★2026-12-21 新增：C32-STYLE-BLEED 室内戏【STYLE】残留室外环境词告警（治室内宴会厅刷出沥青/警灯/雨夜冷雾）
+        _style_blocks = re.findall(r"【STYLE[^】]*】([\s\S]*?)(?=\n【|\Z)", text)
+        _style_blob = "\n".join(_style_blocks)
+        _scene_hdr = "\n".join(re.findall(r"【(?:画幅风格|场景资产)】[^\n]*", text))
+        _is_indoor_scn = bool(re.search(r"内景|室内|宴会厅|客厅|卧室|办公室|病房|书房|大堂|包厢|教室|餐厅|会议室|茶室|审讯室", _scene_hdr))
+        _has_outdoor_scn = bool(re.search(r"室外|外景|街头|马路|公路|雨夜街|街道|室外雨|广场|天台", _scene_hdr))
+        if _is_indoor_scn and not _has_outdoor_scn and _style_blob:
+            _bleed_hits = sorted(set(re.findall(r"湿冷沥青路面|沥青路面|雨后潮湿冷雾|雨夜反光|真实警灯|警灯/车灯|街头积水|霓虹湿街", _style_blob)))
+            if _bleed_hits:
                 warns.append(
-                    "C30c 角色表演档案声线锁未交接：对话段【核心人物】未检出 Voice 声线/音色描述"
-                    "（如「低沉沙哑男声·语速偏慢」）——P3《角色表演档案》的声线锁须贴入 P4【核心人物】行尾"
-                    "（权威：references/acting-direction.md §十 Voice 声线锁）"
+                    f"C32-STYLE-BLEED 室内戏【STYLE】残留室外影调卡环境词：{'、'.join(_bleed_hits)}——"
+                    "当前场景为室内戏，直接照抄影调卡室外词会导致视频模型在室内强行刷出雨雾、警灯或湿沥青地面！"
+                    "请删除室外环境词并替换为当前室内真实光源与材质（权威：style-prefix-blocks.md 场景贴合净化铁律）"
                 )
+
+        # ★2026-12-21 修复：C30c 声线锁核验不再局限于 R1/R3 打戏外挂，文戏对话段同样默认生效
+        if (_c27_ran > 0 or bool(re.search(r"台词[：:]", text))) and _c26_cast_s.strip() and not C30_VOICE_LOCK.search(_c26_cast_s):
+            warns.append(
+                "C30c 角色表演档案声线锁未交接：对话段【核心人物】未检出 Voice 声线/音色描述"
+                "（如「低沉沙哑男声·语速偏慢」）——P3《角色表演档案》的声线锁须贴入 P4【核心人物】行尾"
+                "（权威：references/acting-direction.md §十 Voice 声线锁）"
+            )
 
     # ---------- STATE 跨阶段状态台账对账（--state <project_state.json> · 2026-10-14 新增）----------
     if state_data is not None:
@@ -3544,7 +3891,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
             warns.append(f"STATE 台账对账异常：{_e}")
 
     # 实测节奏与防定格三门禁：2.5 慢动作过载 / 2.0 竖屏15s黄金6镜 / C86 连续定格链
-    # V8.2.0-SLIM 实测防字幕与槽位落位校验（C19a / C7-STYLEPOS / C7-PERFPOS）
+    # V9.0.0 实测防字幕与槽位落位校验（C19a / C7-STYLEPOS / C7-PERFPOS）
     _before_ban = text.split("【强制禁止项】")[0] if "【强制禁止项】" in text else text
     _early_neg_hits = re.findall(r"无文字水印|无文字|无水印|无字幕|无乱码|针对性禁项[:：]|严禁[^，。；\n]{2,12}", _before_ban)
     if _early_neg_hits:
@@ -3570,7 +3917,7 @@ def _self_test():
             "00:00-00:04 [镜头1] 中近景 · 平视 · 缓推。她从袖中抽出信件。声音：[SFX: 纸张摩挲]。台词：无。\n"
             "00:04-00:08 [镜头2] 特写 · 侧角 · 固定。指尖微颤。声音：[SFX: 呼吸]。台词：无。\n"
             "【音效】生成音效描述（2.5 用 [SFX:]/<>，2.0 文字描述默认由模型生成）\n"
-            "【强制禁止项】画面：角色变形、穿模；文字：无字幕水印\n")
+            "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     iss, warns, _ = validate(t_ok, "2.5", "new")
     if iss:
         print("FAIL self-test: 合规 2.5 样例不应报错", iss); ok = 0
@@ -3649,7 +3996,7 @@ def _self_test():
               "00:08-00:12 [镜头3] 近景 · 平视 · 固定。甲转身。声音：无。台词：无。\n"
               "00:12-00:15 [镜头4] 近景 · 平视 · 固定。甲落座。声音：无。台词：无。\n"
               "【音效】生成音效描述（默认由模型生成）\n"
-              "【强制禁止项】画面：角色变形；文字：无字幕\n")
+              "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     _, warns, _ = validate(t_flat, "2.5", "new")
     if not any("C13" in w for w in warns):
         print("FAIL self-test: 镜长雷同应报 C13", warns); ok = 0
@@ -3694,7 +4041,7 @@ def _self_test():
                  "00:05-00:10 [镜头2] 特写 · 平视 · 缓推。她枯瘦的手抓了抓破被，指尖泛白。声音：雨声。台词：无。\n"
                  "00:10-00:13 [镜头3] 特写 · 微仰 · 固定。她抬眼看向门口方向，目光涣散。声音：雨声。台词：无。\n"
                  "【音效】雨声\n"
-                 "【强制禁止项】画面：角色变形；文字：无字幕水印\n")
+                 "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     iss, warns, _ = validate(t_stretch, "2.0", "new")
     if not any("C15" in w for w in warns):
         print("FAIL self-test: 13s 无台词纯氛围段应报 C15 WARN", warns); ok = 0
@@ -3717,8 +4064,8 @@ def _self_test():
         print("FAIL self-test: 画面指令性硬删除仍应报 C12", warns); ok = 0
     # 20) C14 误报回归：【强制禁止项】/【音效】里出现"画外音/旁白"字样不计入 VO 配额
     #     （禁项单点纪律生效，补充行须并入主禁项块内——「【强制禁止项补充】」第二块会撞 C24a）
-    t_vo_in_ban = t_ok.replace("【强制禁止项】画面：角色变形、穿模；文字：无字幕水印\n",
-                               "【强制禁止项】画面：角色变形、穿模；文字：无字幕水印；"
+    t_vo_in_ban = t_ok.replace("【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n",
+                               "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白；"
                                "画外音不得与画内口型不同步，旁白只作一点定调\n")
     _, warns, _ = validate(t_vo_in_ban, "2.5", "new")
     if any("C14" in w and "总字数" in w for w in warns):
@@ -3833,7 +4180,7 @@ def _self_test():
     if not any("C18e" in w for w in warns):
         print("FAIL self-test: 反光道具无禁止项声明应报 C18e", warns); ok = 0
     # 35b) C18e 放行：禁止项声明光效负面 → C18e 不重复报（该写法本身由 C19e-b 单独检出，两门分工不重叠）
-    t_c18e_ok = t_c18e.replace("文字：无字幕水印", "文字：无字幕水印；玉佩不发光、不透光、不悬浮")
+    t_c18e_ok = t_c18e.replace("音频：禁背景音乐、禁旁白", "音频：禁背景音乐、禁旁白；玉佩不发光、不透光、不悬浮")
     _, warns, _ = validate(t_c18e_ok, "2.5", "new")
     if any("C18e" in w for w in warns):
         print("FAIL self-test: 禁止项声明发光负面后不应报 C18e", warns); ok = 0
@@ -3886,20 +4233,20 @@ def _self_test():
     if any("C19d" in w for w in warns) or any("C20d" in w for w in warns):
         print("FAIL self-test: 零光效材质本色不应报 C19d/C20d", warns); ok = 0
     # 41) C19e-a 禁止项栏目错位：正向指令混入禁止项 → WARN（实测等同废纸）
-    t_c19e_a = t_ok.replace("画面：角色变形、穿模；文字：无字幕水印",
-                            "画面：角色变形、穿模；全片首帧即镜1的人物近景画面；文字：无字幕水印")
+    t_c19e_a = t_ok.replace("画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白",
+                            "画面：禁字幕、禁水印；全片首帧即镜1的人物近景画面；音频：禁背景音乐、禁旁白")
     _, warns, _ = validate(t_c19e_a, "2.5", "new")
     if not any("C19e" in w for w in warns):
         print("FAIL self-test: 禁止项混入首帧正向指令应报 C19e", warns); ok = 0
     # 41b) C19e-a 回归：正向材质描写混入禁止项同样应报（「保持…质感」同族）
-    t_c19e_a2 = t_ok.replace("画面：角色变形、穿模；文字：无字幕水印",
-                             "画面：角色变形、穿模；道具保持日常石质与金属质感；文字：无字幕水印")
+    t_c19e_a2 = t_ok.replace("画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白",
+                             "画面：禁字幕、禁水印；道具保持日常石质与金属质感；音频：禁背景音乐、禁旁白")
     _, warns, _ = validate(t_c19e_a2, "2.5", "new")
     if not any("C19e" in w for w in warns):
         print("FAIL self-test: 禁止项混入材质正向描写应报 C19e", warns); ok = 0
     # 42) C19e-b 禁止项裸禁令词：不发光/不透光 → WARN（被禁词根反被当画面词）
-    t_c19e_b = t_ok.replace("画面：角色变形、穿模；文字：无字幕水印",
-                            "画面：角色变形、穿模；玉佩不发光、不透光；文字：无字幕水印")
+    t_c19e_b = t_ok.replace("画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白",
+                            "画面：禁字幕、禁水印；玉佩不发光、不透光；音频：禁背景音乐、禁旁白")
     _, warns, _ = validate(t_c19e_b, "2.5", "new")
     if not any("C19e" in w for w in warns):
         print("FAIL self-test: 禁止项裸禁令词应报 C19e", warns); ok = 0
@@ -3912,7 +4259,7 @@ def _self_test():
     _t_c19e_bound = (
         "【画幅风格】16:9 横屏 (aspect_ratio=16:9)\n"
         "【站位声明】@甲（画面左 · 身后是墙）\n"
-        "【强制禁止项】画面不得变形、不得穿模、不得出现现代元素、不得有字幕水印\n"
+        "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n"
         "【时间轴分镜】\n"
         "00:00-00:05 [镜头1] 中景 · 平视 · 缓推。画面主体：甲必须保持石质哑光材质。声音：无。台词：无。\n"
         "00:00-00:10 [镜头2] 近景 · 平视 · 固定。甲落座。末1秒全体人物保持姿态与站位、动作完全静止、画面定格。声音：无。台词：无。\n")
@@ -4122,12 +4469,12 @@ def _self_test():
         print("FAIL self-test: 段7 单一禁项块不应报 C24", iss24); ok = 0
     # 52) 合规：前置变体等价满足段7（C7 不缺栏、C24 不报）
     t_c24_front = ("【强制禁止项｜前置】\n画面：禁止出现任何字幕与水印；禁止背景音乐；仅生成与人物动作和画面情节对应的音效。\n"
-                   + t_ok.replace("【强制禁止项】画面：角色变形、穿模；文字：无字幕水印\n", ""))
+                   + t_ok.replace("【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n", ""))
     iss24f, _, _ = validate(t_c24_front, "2.5", "new")
     if any(i.startswith(("C7", "C24")) for i in iss24f):
         print("FAIL self-test: 前置禁项块应等价满足段7 且不报 C24", iss24f); ok = 0
     # 53) 违规：前置 + 段7 双写 → C24a
-    t_c24_dup = t_c24_front + "【强制禁止项】画面：角色变形、穿模；文字：无字幕水印\n"
+    t_c24_dup = t_c24_front + "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n"
     iss24d, _, _ = validate(t_c24_dup, "2.5", "new")
     if not any(i.startswith("C24a") for i in iss24d):
         print("FAIL self-test: 禁项双写应报 C24a", iss24d); ok = 0
@@ -4137,7 +4484,7 @@ def _self_test():
     if not any(i.startswith("C24a") for i in iss24o):
         print("FAIL self-test: 禁项补充块应报 C24a", iss24o); ok = 0
     # 55) 违规：全稿无任何禁项块 → C24b + C7 缺栏
-    t_c24_none = t_ok.replace("【强制禁止项】画面：角色变形、穿模；文字：无字幕水印\n", "")
+    t_c24_none = t_ok.replace("【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n", "")
     iss24n, _, _ = validate(t_c24_none, "2.5", "new")
     if not any(i.startswith("C24b") for i in iss24n) or not any(i.startswith("C7") for i in iss24n):
         print("FAIL self-test: 无禁项块应报 C24b 且 C7 缺段7", iss24n); ok = 0
@@ -4173,7 +4520,7 @@ def _self_test():
             _rows += (f"00:{(_i-1)*4:02d}-00:{_i*4:02d} [镜头{_i}] 中近景 · 侧45度{extra} · 固定。"
                       f"{_who}抬眼看向对方。声音：无。台词：【{_who}（压低声音）：\"你到底想说什么\"】\n")
         return _h + _rows + ("【音效】环境音\n"
-                             "【强制禁止项】画面：角色变形、穿模；文字：无字幕水印\n")
+                             "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
 
     _, _w17b, _ = validate(_c17b_body(), "2.5", "new")
     if not any(x.startswith("C17b") for x in _w17b):
@@ -4196,7 +4543,7 @@ def _self_test():
         return _h + (
             "00:00-00:04 [镜头1] 中景 · 平视 · 固定。@甲 背靠卷帘门站着。声音：无。台词：无。\n"
             f"00:04-00:08 [镜头2] 中全景 · 平视 · 固定。{_m2}。声音：无。台词：无。\n"
-            "【音效】环境音\n【强制禁止项】画面：角色变形；文字：无字幕水印\n")
+            "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     _, _w17f, _ = validate(_c17f_body(restate=True), "2.5", "new")
     if not any(x.startswith("C17f") for x in _w17f):
         print("FAIL self-test: 镜行重复段首画面左右应报 C17f", _w17f); ok = 0
@@ -4246,7 +4593,7 @@ def _self_test():
     _, _w_c11b_m_ok, _ = validate(_t_c11b_multi_ok, "2.5", "new")
     if any(x.startswith("C11b") for x in _w_c11b_m_ok):
         print("FAIL self-test: 多段稿两段末镜均有定格不应报 C11b", _w_c11b_m_ok); ok = 0
-    # 61d) ★2026-10-18：D锁②换机位硬切豁免——末镜写「接口余量」不写定格 → 不报 C11b
+    # 61d) ★2026-10-18：D锁①换机位硬切豁免——末镜写「接口余量」不写定格 → 不报 C11b
     #      （旧版「硬切」误在 TAIL_FREEZE_WORDS：②末镜写「硬切」→ 假PASS；只写「接口余量」→ 假FAIL）
     _t_c11b_margin = t_ok.replace(
         "指尖微颤。",
@@ -4301,7 +4648,7 @@ def _self_test():
                "00:04-00:08 [镜头2] 中景 · 平视 · 固定。男主转身。声音：无。台词：无。"
                "末 1s 保持姿态与站位、动作完全静止、画面定格。\n"
                "【音效】环境音\n"
-               "【强制禁止项】画面：角色变形、穿模；文字：无字幕水印\n")
+               "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     _, _w_c20e, _ = validate(_t_c20e, "2.5", "new")
     if not any(x.startswith("C20e") for x in _w_c20e):
         print("FAIL self-test: 过肩左右前景写反应报 C20e", _w_c20e); ok = 0
@@ -4417,7 +4764,7 @@ def _self_test():
              "【时间轴分镜】\n"
              "00:00-00:05 [镜头1] 中景 · 平视 · 缓推。甲落座。声音：无。台词：无。\n"
              "00:05-00:10 [镜头2] 近景 · 平视 · 缓推。甲抬眼。声音：无。台词：无。\n"
-             "【音效】环境音\n【强制禁止项】画面：角色变形；文字：无字幕\n")
+             "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     _seg2 = ("【画幅风格】16:9 横屏 (aspect_ratio=16:9)\n"
              "【场景资产】@SCN-堂屋\n【核心人物】@CHR-甲 ×@CHR-乙\n"
              "【站位声明】：@甲（画面左 · 桌旁 · 朝右 · 立）；@乙（画面右 · 门边 · 朝左 · 立）。"
@@ -4426,7 +4773,7 @@ def _self_test():
              "00:00-00:05 [镜头1] 中景 · 平视 · 缓推。甲开口。声音：无。"
              "台词：【甲（平·低）：\"你说吧。\"】\n"
              "00:05-00:10 [镜头2] 近景 · 平视 · 缓推。甲低头。声音：无。台词：无。\n"
-             "【音效】环境音\n【强制禁止项】画面：角色变形；文字：无字幕\n")
+             "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     _t_multi = _seg1 + "\n" + _seg2
     _i_m, _w_m, _st_m = validate(_t_multi, "2.0", "new")
     if not any(x.startswith("C17 ") for x in _w_m):
@@ -4623,7 +4970,7 @@ def _self_test():
                  "【场景资产】@SCN-修表铺\n【核心人物】@CHR-甲\n"
                  "【站位声明】：@甲（画面左 · 柜台后 · 朝右 · 立 · 身后是木柜）；轴线锁定：单人。\n"
                  "【时间轴分镜】\n")
-    _c26_tail = "【音效】环境音\n【强制禁止项】画面：角色变形；文字：无字幕\n"
+    _c26_tail = "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n"
     _c26_seg1 = (_c26_head
                  + "00:00-00:07 [镜头1] 中景 · 侧45度 · 缓推。@甲（柜台后）低头擦表壳。"
                    "声音：无。台词：无。\n"
@@ -4711,7 +5058,7 @@ def _self_test():
                  "【时间轴分镜】\n"
                  "00:00-00:05 中景 · 平视 · 缓推。甲落座。声音：无。台词：无。\n"
                  "00:05-00:10 近景 · 平视 · 缓推。甲抬眼。声音：无。台词：无。\n"
-                 "【音效】环境音\n【强制禁止项】画面：角色变形；文字：无字幕\n")
+                 "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     _i7, _w7, _ = validate(_t_noshot, "2.0", "new")
     if not any(x.startswith("C7b") for x in _i7):
         print("FAIL self-test: 时间轴无镜行头应报 C7b（元检查失效）", _i7, _w7); ok = 0
@@ -4722,7 +5069,7 @@ def _self_test():
                "【时间轴分镜】\n"
                "00:00-00:07 [镜头1] 中景 · 侧45度 · 缓推。甲低头擦表壳。声音：无。台词：无。\n"
                "00:07-00:15 [镜头2] 中景 · 侧45度 · 定镜。甲收手。声音：无。台词：无。\n"
-               "【音效】环境音\n【强制禁止项】画面：角色变形；文字：无字幕\n")
+               "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     _i_c7c, _w_c7c, _ = validate(_t_noat, "2.0", "new")
     if not any(x.startswith("C7c") for x in _w_c7c):
         print("FAIL self-test: 站位声明漏 @ 应报 C7c（元检查失效）", _w_c7c); ok = 0
@@ -4870,7 +5217,7 @@ def _self_test():
                    "3-8秒 [镜头2] 近景 · 侧45度 · 缓推。@剑客 的手按上剑柄。声音：无。台词：无。\n"
                    "8-12秒 [镜头3] 特写 · 侧45度 · 定镜。@剑客 的眼睑绷紧。声音：无。台词：无。\n"
                    "12-25秒 [镜头4] 全景 · 平视 · 缓拉。@剑客 收剑入鞘。声音：无。台词：无。\n"
-                   "【音效】环境音\n【强制禁止项】画面：角色变形；文字：无字幕\n")
+                   "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     _i_bare, _w_bare, _ = validate(_t_bare_sec, "2.5", "new")
     if any("未识别到时间轴" in x for x in _w_bare):
         print("FAIL self-test: N-N秒 稿应识别到时间轴（旧版静默失效）", _w_bare); ok = 0
@@ -4921,7 +5268,7 @@ def _self_test():
         "0-8秒 [镜头1] 中景 · 平视 · 固定。甲开口。声音：无。台词：【甲（低沉）：“好。”】\n"
         "8-15秒 [镜头2] 中景 · 平视 · 固定。乙开口。声音：无。台词：【乙（平静）：“行。”】\n"
         "【音效】室内环境音\n"
-        "【强制禁止项】禁止变形、水印。\n"
+        "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白。\n"
     )
     _, _w_c27_sec, _ = validate(_t_c27_sec, "2.0", "new")
     if not any(x.startswith("C27b") for x in _w_c27_sec):
@@ -5058,7 +5405,7 @@ def _self_test():
         print("FAIL self-test: 镜行无禁项不应报 C24c", _w_c24c_ok); ok = 0
     # 74b3) 禁项条目 >6 → C24d WARN
     _t_c24d = t_ok.replace(
-        "【强制禁止项】画面：角色变形、穿模；文字：无字幕水印",
+        "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白",
         "【强制禁止项】画面：禁字幕、禁水印、禁磨皮脸、禁多指、禁双脸、禁服装突变、禁家具移位、"
         "禁体积光束；音频：禁背景音乐、禁旁白")
     _, _w_c24d, _ = validate(_t_c24d, "2.5", "new")
@@ -5066,7 +5413,7 @@ def _self_test():
         print("FAIL self-test: 禁项超 6 条应报 C24d", _w_c24d); ok = 0
     # 74b4) 正例：极简四项 → 不报
     _t_c24d_ok = t_ok.replace(
-        "【强制禁止项】画面：角色变形、穿模；文字：无字幕水印",
+        "【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白",
         "【强制禁止项】画面：禁字幕、禁水印（含 Logo）、场景内可读文字；音频：禁背景音乐、禁旁白")
     _, _w_c24d_ok, _ = validate(_t_c24d_ok, "2.5", "new")
     if any(x.startswith("C24d") for x in _w_c24d_ok):
@@ -5088,7 +5435,7 @@ def _self_test():
                 "【站位声明】：@男主（画面右 · 立 · 身后为立柱）、@女主（画面左 · 立 · 身后为桌案）；"
                 "轴线锁定：左右对站；位移：全员原位，无位移。\n"
                 "【时间轴分镜】\n```text\n")
-    _p5_tail = "```\n【音效】环境音\n【强制禁止项】画面：角色变形、穿模；文字：无字幕水印\n"
+    _p5_tail = "```\n【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n"
     # 75a) 负例：长镜（15s）里"从门框摸到窗沿"一句带过 → C36 WARN
     _t_c36_bad = (_p5_head +
                   "- 00:00-00:15 [镜头1] 中景 · 平视 · 固定：画面主体：@男主 从门框一路摸到窗沿，"
@@ -5225,7 +5572,7 @@ def _self_test():
                 "【核心人物】@周越、" + seats + "\n"
                 "【站位声明】：" + seats + "\n"
                 "【时间轴分镜】\n" + shots + "```\n"
-                "【音效】环境音\n【强制禁止项】画面：角色变形；文字：无字幕\n")
+                "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     # 78a) 负例：教室场景 + 裸（在场）→ C40a WARN
     _i_c40a, _w_c40a = _fc(_mk_c40(
         "@同学甲（在场）",
@@ -5257,7 +5604,7 @@ def _self_test():
         "【时间轴分镜】\n"
         "- 00:00-00:05 [镜头1] 中景 · 平视 · 固定：画面主体：@男主 靠回椅背；车内仅此二人，"
         "无其他人物。声音：胎噪。台词：男主·低：「你早就知道。」\n"
-        "```\n【音效】环境音\n【强制禁止项】画面：角色变形\n")
+        "```\n【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     if any(x.startswith("C40") for x in _w_c40d):
         print("FAIL self-test: C 类段写「无其他人物」不应报 C40", _w_c40d); ok = 0
     # 78e) 负例：C 类沉默（摆位 2 人，既不说有人也不说没人）→ C40d WARN
@@ -5269,7 +5616,7 @@ def _self_test():
         "【时间轴分镜】\n"
         "- 00:00-00:05 [镜头1] 中景 · 平视 · 固定：画面主体：@男主 靠回椅背。"
         "声音：胎噪。台词：男主·低：「你早就知道。」\n"
-        "```\n【音效】环境音\n【强制禁止项】画面：角色变形\n")
+        "```\n【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     if not any(x.startswith("C40d") for x in _w_c40e):
         print("FAIL self-test: 群像开关沉默应报 C40d", _w_c40e); ok = 0
     # 78f) 误报回归：单人特写段（无场景词、无在场、摆位 1 人）→ 全码不报
@@ -5281,7 +5628,7 @@ def _self_test():
         "【时间轴分镜】\n"
         "- 00:00-00:04 [镜头1] 特写 · 平视 · 固定：单人入画，@CHR-女主 双唇抿紧，"
         "右手握笔悬在纸面上方。声音：无。台词：女主·冷：「我不同意。」\n"
-        "```\n【音效】环境音\n【强制禁止项】画面：角色变形\n")
+        "```\n【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     if any(x.startswith("C40") for x in _w_c40f):
         print("FAIL self-test: 单人特写段不应报 C40", _w_c40f); ok = 0
 
@@ -5295,7 +5642,7 @@ def _self_test():
         "【节奏约束】单镜 3~5 秒、一组 3~4 镜，不得超过。\n"
         "【时间轴分镜】\n"
         "- 00:00-00:05 [镜头1] 中景 · 平视 · 固定：画面主体：@甲 抬手。声音：无。台词：甲·平：「走。」\n"
-        "```\n【音效】环境音\n【强制禁止项】画面：角色变形\n")
+        "```\n【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     if not any(x.startswith("C41") for x in _w_c41a):
         print("FAIL self-test: 稿内残留「单镜3~5秒/一组3~4镜」应报 C41", _w_c41a); ok = 0
     # 79b) 正例（防误报）：**讨论旧口径**（写明「已废/不再」）不报
@@ -5307,7 +5654,7 @@ def _self_test():
         "【节奏说明】旧版的「一组 3~4 镜」已废止，本段按台词字数推镜长。\n"
         "【时间轴分镜】\n"
         "- 00:00-00:05 [镜头1] 中景 · 平视 · 固定：画面主体：@甲 抬手。声音：无。台词：甲·平：「走。」\n"
-        "```\n【音效】环境音\n【强制禁止项】画面：角色变形\n")
+        "```\n【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     if any(x.startswith("C41") for x in _w_c41b):
         print("FAIL self-test: 写明「已废止」的旧口径追述不应报 C41", _w_c41b); ok = 0
     # 79c) 正例：只描述性提及「SD2.5 常规镜长 3~5s」而无约束词 → 不报（防把描述当规则）
@@ -5319,9 +5666,46 @@ def _self_test():
         "【时间轴分镜】\n"
         "- 00:00-00:05 [镜头1] 中景 · 平视 · 固定：画面主体：@甲 抬手，SD2.5 单镜 3~5s 属常规。"
         "声音：无。台词：甲·平：「走。」\n"
-        "```\n【音效】环境音\n【强制禁止项】画面：角色变形\n")
+        "```\n【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
     if any(x.startswith("C41") for x in _w_c41c):
         print("FAIL self-test: 描述性提及镜长不应报 C41", _w_c41c); ok = 0
+
+    # ---- 2026-12-22 新红线回归锁（9 条 P0 红线 + D 锁①作用域 / 中全景豁免）----
+    def _mk_redline(seam="hardcut", cam2="近景", oldfmt=False, cam2_mention=False):
+        head = "> 制作锁：D锁① 换机位硬切" if seam == "hardcut" else "> 制作锁：D锁② 尾帧定格承接"
+        tail = ("甲转身收剑（末0.5s接口余量）。" if seam == "hardcut"
+                else "甲转身收剑，末 0.5 秒全体保持姿态与站位、动作稳停定格。")
+        dlg = "台词：@甲（低沉）：“你来了。”" if not oldfmt else "台词：【甲（低沉）：“你来了。”】"
+        m2 = "@CHR-01 甲抬眼。" if cam2_mention else "甲抬眼。"
+        return (f"# 测\n{head}\n\n### 段1（00:00-00:30 · 测试 · 3镜）\n```text\n"
+                "【画幅风格】16:9横屏电影宽银幕\n【场景资产】@SCN-01 厅\n"
+                "【核心人物】@CHR-01 甲、@CHR-02 乙\n"
+                "【站位声明】@CHR-01 甲（画面左）、@CHR-02 乙（画面右）\n"
+                "【时间轴分镜】\n"
+                f"00:00-00:08 [镜头1] 中景 · 35mm · 平视 · 固定。甲站在画面左面向画右。声音：风。{dlg}\n"
+                f"00:08-00:16 [镜头2] {cam2} · 85mm · 平视 · 固定。{m2}声音：风。台词：无。\n"
+                f"00:16-00:30 [镜头3] 中景 · 35mm · 平视 · 固定。{tail}声音：风。台词：无。\n"
+                "【音效】风\n【强制禁止项】画面：禁字幕、禁水印（含 Logo）；音频：禁背景音乐、禁旁白。\n```\n")
+    # 80a) D锁①（锁写在稿头/段外）末镜写接口余量 → 必须报 HARDCUT-FREEZE（修复前只看段内 → 漏检）
+    _i_rl_hc, _w_rl_hc, _ = validate(_mk_redline("hardcut"), "2.5", "new")
+    if not any(x.startswith("C1b-HARDCUT-FREEZE") for x in _i_rl_hc):
+        print("FAIL self-test: D锁①换机位硬切（段外写锁）末镜写接口余量应报 C1b-HARDCUT-FREEZE", _i_rl_hc); ok = 0
+    # 80b) D锁②尾帧定格稿 → 不应报 HARDCUT-FREEZE
+    _i_rl_fz, _w_rl_fz, _ = validate(_mk_redline("freeze"), "2.5", "new")
+    if any(x.startswith("C1b-HARDCUT-FREEZE") for x in _i_rl_fz):
+        print("FAIL self-test: D锁②尾帧定格稿不应报 C1b-HARDCUT-FREEZE", _i_rl_fz); ok = 0
+    # 80c) 2.5 台词外层套【】→ 报 SUBTITLE-BRACKET
+    _i_rl_sb, _w_rl_sb, _ = validate(_mk_redline("freeze", oldfmt=True), "2.5", "new")
+    if not any(x.startswith("C1b-SUBTITLE-BRACKET") for x in _i_rl_sb):
+        print("FAIL self-test: 2.5 台词外层套【】应报 C1b-SUBTITLE-BRACKET", _i_rl_sb); ok = 0
+    # 80d) 中全景镜只点 1 人 → 不应被当全景报 WIDE-MISSING-CHR（防子串误伤）
+    _i_rl_mid, _w_rl_mid, _ = validate(_mk_redline("freeze", cam2="中全景", cam2_mention=True), "2.5", "new")
+    if any(x.startswith("C1b-WIDE-MISSING-CHR") for x in list(_i_rl_mid) + list(_w_rl_mid)):
+        print("FAIL self-test: 中全景不应报 C1b-WIDE-MISSING-CHR", _i_rl_mid, _w_rl_mid); ok = 0
+    # 80e) 真全景只点 1 人 → 应报 WIDE-MISSING-CHR
+    _i_rl_wd, _w_rl_wd, _ = validate(_mk_redline("freeze", cam2="全景", cam2_mention=True), "2.5", "new")
+    if not any(x.startswith("C1b-WIDE-MISSING-CHR") for x in list(_i_rl_wd) + list(_w_rl_wd)):
+        print("FAIL self-test: 真全景只点 1 人应报 C1b-WIDE-MISSING-CHR", _i_rl_wd, _w_rl_wd); ok = 0
 
     print("[+] self-test", "PASSED" if ok else "FAILED")
     return ok
@@ -5465,7 +5849,11 @@ def cross_segment_alerts(text, model, mode, combat, c23,
     _seen, _out = set(), []
     for _w in _warns:
         _code = _warn_code(_w)
-        if not _code.startswith(_CROSS_SEG_CODES):
+        # ★ 2026-12-09：C1b-CROSS-SEG-SPLIT / -SAME 是跨段判据，但机器码前缀是 C1b，
+        #   与本元组（C11b/C17d/C17e/C18m/C26f）不同族。**不得改 _CROSS_SEG_CODES**——
+        #   test_p12_regression.py::test_five_cross_codes_real_cli 按该元组逐个实跑，
+        #   动一位就红。这里用前缀单独放行。
+        if not (_code.startswith(_CROSS_SEG_CODES) or _w.startswith("C1b-CROSS-SEG-")):
             continue
         if _w in _seen:
             continue
@@ -5889,8 +6277,8 @@ def main():
     if delivery not in (None, "full-project", "agent-bundle", "feed-only"):
         print("[-] --delivery 必须 full-project/agent-bundle/feed-only"); sys.exit(2)
     model = opt("--model", "2.5")
-    if model not in ("2.5", "2.0"):
-        print("[-] --model 必须 2.5/2.0"); sys.exit(2)
+    if model not in ("2.6", "2.5", "2.0"):
+        print("[-] --model 必须 2.6/2.5/2.0"); sys.exit(2)
     combat = opt("--combat", "auto")
     if combat not in ("on", "off", "auto"):
         print("[-] --combat 必须 on/off/auto（C21 打戏护栏触发门：默认 auto 自动探测打戏稿）"); sys.exit(2)
@@ -5959,8 +6347,8 @@ def main():
                   f" | FAIL={len(_si)} WARN={len(_sw)}")
             # ★审计补丁P1：逐段模式下切片被重新解析，内部段名一律回落成「段1」；
             #   统一改写为真实单元标签，避免「[段3] … [段1] …」这种误导性双标签。
-            _si = [x.replace("[段1]", f"[{_label}]") for x in _si]
-            _sw = [x.replace("[段1]", f"[{_label}]").replace("['段1']", f"['{_label}']") for x in _sw]
+            _si = [x.replace("[段1]", f"[{_label}]").replace("（段1）", f"（{_label}）").replace("(段1)", f"({_label})") for x in _si]
+            _sw = [x.replace("[段1]", f"[{_label}]").replace("['段1']", f"['{_label}']").replace("（段1）", f"（{_label}）").replace("(段1)", f"({_label})") for x in _sw]
             issues.extend(f"[{_label}] {x}" for x in _si)
             warns.extend(f"[{_label}] {x}" for x in _sw)
             for _key in stats:
@@ -6013,8 +6401,11 @@ def main():
         if _c23_on(text, c23, style_source):
             print("[i] 画风锁已启用：C23 段8/9 · 区间越界 · 零人名 · 题材匹配 · 单镜超载"
                   + (f"（来源：{style_source}）" if style_source else "（auto）"))
-        for w in warns:
+        _compact_w = ("--compact" in argv) and (len(warns) > 8)
+        for w in (warns[:8] if _compact_w else warns):
             print("[!] WARN: " + w)
+        if _compact_w:
+            print(f"[i] 另有 {len(warns) - 8} 条低优先级风格提示（WARN）已折叠，去掉 --compact 可展开全部")
         for e in issues:
             print("[-] FAIL: " + e)
         print("[+] PASSED" if not issues else f"[-] {len(issues)} error(s)")

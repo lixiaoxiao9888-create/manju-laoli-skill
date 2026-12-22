@@ -46,7 +46,7 @@ from pathlib import Path
 
 # 兼容三种镜行写法：本包原生 `00:00-00:05 [镜头1] …` / `[00:00-00:05] …` / `[0-3秒] …`
 TS_RE = re.compile(
-    r"^\s*(?:[\[【]?\s*镜头\s*\d+\s*[\]】]?\s*[,，]?\s*)?"
+    r"^\s*(?:[-*•·]\s*)?(?:[\[【]?\s*镜头\s*\d+\s*[\]】]?\s*[,，]?\s*)?"
     r"\[?\s*(\d{1,2}(?::\d{2})?(?:\.\d+)?)\s*s?\s*[-~～—→]\s*"
     r"(\d{1,2}(?::\d{2})?(?:\.\d+)?)\s*(?:秒|s)?\s*\]?\s*[,，]?\s*(.*)$", re.I)
 SHOT_NO_RE = re.compile(r"^[\[【]?\s*镜头\s*\d+\s*[\]】]?\s*[,，]?\s*")
@@ -91,7 +91,17 @@ def zone_of(title: str) -> str:
     t = title or ""
     if re.search(r"发布文案|P6", t) and not re.search(r"投喂", t):
         return "publish"
-    if re.search(r"出图提示词|P2\.5|P2c|资产出图", t):
+    # 2026-12-21 修：P5 连续性台账 / 文末附录接线单 先排除（否则正文台账表、挂载表会被当资产）
+    if re.search(r"连续性台账|跨镜连续性|P5(?![.\d])", t) and not re.search(r"资产提示词|出图提示词", t):
+        return "p5"
+    if re.search(r"^\s*附\b|^\s*附[·.\s]|接线单.*挂载|挂载指南|挂载表", t) \
+       and not re.search(r"资产清单|资产表|资产三清单|P2(?!\.5)", t):
+        return "p2appendix"
+    # 「P2 · 资产清单与出图提示词」把清单表+图N提示词写在同一节：必须先判 assets（表），
+    # 该节下的 `### 图N` 由下面 assets 区的资产标题分支照常识别为提示词条目（2026-12-21 修）。
+    if re.search(r"资产清单|资产表|资产总表|资产三清单", t):
+        return "assets"
+    if re.search(r"出图提示词|资产提示词|P2\.5|P2c|资产出图|定妆板提示词", t):
         return "ap"
     if re.search(r"投喂提示词|P4|分镜提示词", t):
         return "seg"
@@ -99,7 +109,7 @@ def zone_of(title: str) -> str:
         return "bible"
     if re.search(r"剧本|故事|梗概", t):
         return "script"
-    if re.search(r"资产清单|资产表|P2", t):
+    if re.search(r"素材接线单|P2(?!\.5)", t):
         return "assets"
     if re.search(r"创作基准|P0A", t):
         return "p0a"
@@ -109,7 +119,7 @@ def zone_of(title: str) -> str:
 # 资产表头别名 → 标准字段（兼容「类 | 编码 | 类型 | 出图 | 复用单元」这类自定义列序）
 HEAD_ALIAS = {
     "code": ["编码", "code", "资产编码", "id", "资产id"],
-    "name": ["名字", "名称", "角色", "人物", "资产", "name", "资产名"],
+    "name": ["名字", "名称", "角色", "人物", "资产", "name", "资产名", "道具", "场景", "素材", "对象", "asset", "item"],
     "view": ["视图", "出图", "出图类型", "规格", "类型", "view"],
     "img":  ["@图片n", "图号", "图片", "参考图", "img", "绑定图"],
 }
@@ -135,6 +145,58 @@ def clean_code(s: str) -> str:
     s = re.sub(r"^\d+[.、)]\s*", "", s)     # 去前导序号
     s = s.replace("`", "").strip()
     return s
+
+
+_ASSET_HEAD_RE = re.compile(
+    r"^(?:图\s*\d+(?!\d)|@?\s*(?:CHR|SCN|PRP|GRP|CHAR|SCENE|PROP)[-_—A-Za-z0-9]*\b|"
+    r"\d+[.、]\s*(?:图\s*\d+|@|(?:CHR|SCN|PRP|GRP)[-_—]))", re.I)
+
+
+def _looks_asset_heading(sub_head: str) -> bool:
+    """`###` 子标题是不是真正的资产条目（而不是 P2-B/P2-C 之类小节标签）。
+
+    病根：原实现只要当前节属于 ap 区，任何 `###` 都建成资产条目 →
+    `### P2-B 角色四格纯图板提示词` / `### P2-C 场景图提示词` 变成 0 字空资产卡，
+    看板出图提示词数量虚高且报 K-lite-4b 空壳。
+    资产条目只认：图N 开头 / @CHR- 等编码开头 / 「1. 图N」编号开头。
+    """
+    return bool(_ASSET_HEAD_RE.match((sub_head or "").strip()))
+
+
+_CODE_IN_TEXT_RE = re.compile(r"@?((?:CHR|SCN|PRP|GRP)[-_—][^\s·）)，,。；;]+)", re.I)
+
+
+def _parse_asset_heading(sub_head: str) -> dict:
+    """资产条目子标题 → {code, _match, name, desc, raw}。
+
+    兼容三类真实主档写法：
+      `图2 · 沈砚（角色四格纯图板）`                     → code=图2   name=沈砚（角色四格纯图板）
+      `图1 · @CHR-CM-01 陆峥（角色四格纯图板）`          → code=CHR-CM-01 name=陆峥（角色四格纯图板）
+      `图1 · 陆沉舟（@CHR-01 · 角色四格板）`             → code=CHR-01 name=陆沉舟（角色四格板）
+    原实现按 `·` 硬切，遇到括号里带 `@CHR-01 · 角色四格板` 会把编码切碎成 `陆沉舟（@CHR-01`。
+    """
+    h = re.sub(r"^\d+[.、)]\s*", "", (sub_head or "").strip()).replace("`", "").strip()
+    m_fig = re.match(r"^(图\s*\d+)\s*[·.]\s*(.+)$", h)
+    if m_fig:
+        fig = m_fig.group(1).replace(" ", "")
+        rest = m_fig.group(2).strip()
+        m_c = _CODE_IN_TEXT_RE.search(rest)
+        code = m_c.group(1).rstrip("·.,，") if m_c else fig
+        nm = re.sub(r"^@\S+[\s·]*", "", rest).strip()
+        nm = re.sub(r"@?(?:CHR|SCN|PRP|GRP)[-_—][^\s·）)，,。；;]+[\s·]*", "", nm).strip()
+        nm = re.sub(r"^[（(]\s*[）)]", "", nm).strip()
+        desc = f"（{fig}）" if code != fig else ""
+        return {"code": code, "_match": sub_head, "name": nm or rest, "desc": desc, "raw": ""}
+    parts = [p.strip() for p in h.split("·")]
+    c0 = clean_code(parts[0]) if parts else h
+    nm = parts[1] if len(parts) > 1 else ""
+    d2 = parts[2] if len(parts) > 2 else ""
+    return {"code": c0.lstrip("@") if re.match(r"^@?[A-Za-z]", c0) else c0,
+            "_match": sub_head, "name": nm, "desc": d2, "raw": ""}
+
+
+FEED_COLUMNS = ("【画幅风格】", "【场景资产】", "【核心人物】", "【站位声明】",
+                "【时间轴分镜】", "【音效】", "【强制禁止项】")
 
 
 def parse_md(md_text: str) -> dict:
@@ -242,13 +304,8 @@ def parse_md(md_text: str) -> dict:
                        "raw": "", "shots": [], "fields": {}, "warnings": []}
                 data["segments"].append(seg)
                 ap = None
-            elif z_sec == "ap":
-                parts = [p.strip() for p in sub_head.split("·")]
-                ap = {"code": clean_code(parts[0]) if parts else sub_head,
-                      "_match": sub_head,
-                      "name": clean_code(parts[1]) if len(parts) > 1 else "",
-                      "desc": parts[2] if len(parts) > 2 else "",
-                      "raw": ""}
+            elif (z_sec == "ap" or z_sec == "assets") and _looks_asset_heading(sub_head):
+                ap = _parse_asset_heading(sub_head)
                 data["asset_prompts"].append(ap)
                 seg = None
             else:
@@ -259,6 +316,16 @@ def parse_md(md_text: str) -> dict:
         #   `【画幅风格】16:9 横屏，…（aspect_ratio=16:9）`。
         #   FIELD_RE 要求 `】:` 故永远匹配不到 → B 锁对外回显「未锁定」，
         #   与稿内已锁定的事实矛盾（看板是交付物，这个失真会直接误导人）。
+        # 兼容 compile_feed / 主档头部 `> 模型锁：2.5；画幅锁：16:9` 行
+        if data["meta"]["模型版本"] == "未锁定":
+            _ml = re.search(r"(?:模型锁|模型版本|A\s*模型|【模型版本】)[】\]\s]*[:：]?\s*(?:Seedance\s*)?(2\.[056])", s)
+            if _ml:
+                data["meta"]["模型版本"] = _ml.group(1)
+        if data["meta"]["画幅"] == "未锁定":
+            _al = re.search(r"(?:画幅锁|B\s*画幅|【画幅】)[】\]\s]*[:：]?\s*(\d{1,2}\s*[:：]\s*\d{1,2})", s)
+            if _al:
+                data["meta"]["画幅"] = re.sub(r"\s", "", _al.group(1)).replace("：", ":")
+
         m_aspect = re.match(r"^【画幅风格】\s*(.+)$", s)
         if m_aspect and data["meta"]["画幅"] == "未锁定":
             _body = m_aspect.group(1)
@@ -307,14 +374,22 @@ def parse_md(md_text: str) -> dict:
                     pending_tbl.append(cells)
                 elif z == "assets":
                     head = map_head(cells)   # 表头探测只在资产区生效（防止吞掉剧本区表头行）
-                    if head is not None:
+                    # 2026-12-21 修：数据行里出现「道具/场景」等词也会被 name 别名命中 → 被当表头吞掉；
+                    # 真表头至少命中 code+name 或 code+img 两列，命中 <2 列按数据行处理。
+                    if head is not None and len(head) >= 2:
                         data["_head"] = head
                         continue
                     h = data.get("_head")
                     if h:
                         g = lambda f: cells[h[f]] if f in h and h[f] < len(cells) else ""
-                        row = {"code": g("code") or cells[0], "name": g("name"),
-                               "view": g("view"), "img": g("img"), "extra": []}
+                        _c = (g("code") or cells[0] or "").strip()
+                        _img = (g("img") or "").strip()
+                        if _c.startswith("@") and re.match(r"^@[A-Za-z]", _c):
+                            _c = _c.lstrip("@")
+                        if not _c and _img:
+                            _c = _img
+                        row = {"code": _c, "name": (g("name") or "").strip(),
+                               "view": g("view"), "img": _img, "extra": []}
                         used = set(h.values())
                         row["extra"] = [c for i, c in enumerate(cells)
                                         if i not in used and c and c not in ("类", "编码")]
@@ -369,7 +444,14 @@ def parse_md(md_text: str) -> dict:
         fs = FENCE_RE.findall(body)
         return max(fs, key=len).strip() if fs else ""
     def _body_of(chunk):
-        return fence_of("\n".join(chunk.splitlines()[1:]))
+        _chunk_body = "\n".join(chunk.splitlines()[1:])
+        _fb = fence_of(_chunk_body)
+        if _fb:
+            return _fb
+        # 无 ```text 围栏容忍（v9.0.0-20261221 修）：七段式栏位命中 ≥4 视为投喂原文
+        if sum(1 for _col in FEED_COLUMNS if _col in _chunk_body) >= 4:
+            return _chunk_body.strip()
+        return ""
 
     def _locate(name):
         """按标题把段落回它的 ```text 围栏原文。
@@ -420,6 +502,35 @@ def parse_md(md_text: str) -> dict:
                 ap["raw"] = fence_of("\n".join(chunk.splitlines()[1:]))
                 break
 
+    # 图号↔@编码归一（2026-12-21 修）：
+    # ① 资产编码去 @ 前缀（@CHR-01 → CHR-01），与投喂稿里的 CHR-01 / 参考图N 引用对齐；
+    # ② 标题里的 图N 用清单表的「@图片N / 图号」列对齐到资产行的 code（表 code 可能是 图N 或 CHR-01）。
+    for a in data.get("assets", []):
+        if a.get("code"):
+            a["code"] = str(a["code"]).strip().lstrip("@")
+    for ap in data.get("asset_prompts", []):
+        if ap.get("code"):
+            ap["code"] = str(ap["code"]).strip().lstrip("@")
+    _by_fig = {}
+    for a in data.get("assets", []):
+        for _k in (a.get("code"), a.get("img")):
+            if _k:
+                _by_fig.setdefault(str(_k).strip().lstrip("@"), a)
+    for ap in data.get("asset_prompts", []):
+        mm = re.match(r"^(图\s*\d+)", (ap.get("_match") or "").strip())
+        if not mm:
+            continue
+        _fig = mm.group(1).replace(" ", "")
+        _hit = _by_fig.get(_fig)
+        if _hit is None:
+            _hit = next((a for a in data.get("assets", []) if a.get("code") == _fig), None)
+        if _hit and _hit.get("code"):
+            ap["code"] = _hit["code"]
+    _name_by_code = {ap.get("code"): ap.get("name") for ap in data.get("asset_prompts", []) if ap.get("name")}
+    for a in data.get("assets", []):
+        if not a.get("name") and _name_by_code.get(a.get("code")):
+            a["name"] = _name_by_code[a["code"]]
+
     # 校验（轻量 WARN 层）
     for seg in data["segments"]:
         if not seg["raw"]:
@@ -463,6 +574,12 @@ def parse_md(md_text: str) -> dict:
         for w in seg["warnings"]:
             data["warnings"].append({"seg": seg["no"], "msg": f"{seg['name']}：{w}"})
 
+    # 清理纯分类分组子标题空壳（如 `### 1. 角色资产` 下挂 `#### @CHR-xxx` 时，不生成空白资产卡）
+    _cat_stub_re = re.compile(r"^(?:[一二三四五六七八九十\d]+[.、)\s]*)?(?:角色|人物|场景|道具|群像|故事板|资产)(?:资产|定妆|提示词|清单|板|篇|部分)?$")
+    data["asset_prompts"] = [
+        _x for _x in data["asset_prompts"]
+        if _x["raw"] or not _cat_stub_re.match(_x["code"])
+    ]
     for ap in data["asset_prompts"]:
         if not ap["raw"]:
             data["warnings"].append({"seg": 0, "msg": f"资产出图提示词 {ap['code']} 未找到 ```text 围栏原文"})
@@ -483,7 +600,7 @@ def parse_md(md_text: str) -> dict:
                 len(_bd) < 150
                 or "同板四视图" in _bd or "T-pose" in _bd or "九机位小图" in _bd or "详见 P2" in _bd or "不另写文字描述" in _bd
                 or ("CHR" in _cd and not ("无脸全身" in _bd or "featureless face" in _bd or "八格拼版" in _bd))
-                or ("SCN" in _cd and not ("五宫格" in _bd or "九宫格" in _bd or "摄影机矩阵" in _bd))
+                or ("SCN" in _cd and not ("五宫格" in _bd or "九宫格" in _bd or "摄影机矩阵" in _bd or "场景母版" in _bd or "空镜母版" in _bd or "等轴测" in _bd or "彩棋" in _bd or "融合图" in _bd or "融合单图" in _bd))
             )
             if _missing_fp:
                 data["warnings"].append({
@@ -988,6 +1105,64 @@ def self_test():
         f"图号在括号里的标题不得把「五、」序号当资产名：{_sp[1]['name']!r}"
     assert _sidecar_decl("> 资产另册：02_资产交付_EP001.md（角色/场景/道具）") == "02_资产交付_EP001.md", \
         "「资产另册：」声明路径解析失败"
+
+    # ---- 2026-12-21 回归锁：资产区（## P2 资产层）里的 `### 图N` 必须解出出图提示词 ----
+    #   原实现只有 zone=="ap" 才建提示词条目：`## P2 资产层` 被归到 assets 区，
+    #   `### 图2 · 陆峥（角色四格纯图板）` 整节被丢 → 看板「出图提示词：0」。
+    #   `### P2-B ...` 这类小节标签不得变空资产卡；`图N · @CHR-xx` 编码要归一回 图N。
+    _p2 = (
+        "# P2回归\n"
+        "## P2 资产层 · 资产三清单\n"
+        "| 图号 | 名称 | 外观要点 |\n|---|---|---|\n"
+        "| 图1 | 宴会厅 | 冷青顶光 |\n"
+        "| 图2 | 陆峥 | 旧工装 |\n"
+        "\n### P2-A 资产三清单汇总\n（正文）\n"
+        "\n## P2.5 资产出图提示词\n"
+        "### P2-B 角色四格纯图板提示词（锁：16:9 四格）\n"
+        "### 图2 · @CHR-CM-01 陆峥（角色四格纯图板）\n```text\n全图共 4 格，无脸全身，五官 10 项锁定，声纹锚，Voice Description。\n```\n"
+        "### 图1 · 宴会厅（场景母版）\n```text\n正常单场景图：无人空镜基准图，单张 16:9 完整实拍空镜。\n```\n"
+    )
+    _d5 = parse_md(_p2)
+    assert [a["code"] for a in _d5["assets"]] == ["图1", "图2"], \
+        f"清单应解出 图1/图2，实得 {[a['code'] for a in _d5['assets']]}"
+    assert [p["code"] for p in _d5["asset_prompts"]] == ["图2", "图1"], \
+        f"P2 资产区 图N 提示词应解出且不含 P2-B 空壳，实得 {[p['code'] for p in _d5['asset_prompts']]}"
+    assert all(p.get("raw") for p in _d5["asset_prompts"]), "图N 提示词必须拿到围栏原文"
+    assert _d5["asset_prompts"][0]["name"] == "陆峥（角色四格纯图板）", \
+        f"图N 标题的显示名应回填，实得 {_d5['asset_prompts'][0]['name']!r}"
+    assert not any("P2-B" in str(p.get("code")) for p in _d5["asset_prompts"]), "P2-B 小节标签不得变资产卡"
+
+    # ---- 2026-12-21 回归锁：无围栏投喂段也能取原文（七段式骨架 ≥4 栏） ----
+    _d6 = parse_md(
+        "# 无围栏\n## P4 投喂\n### 段1/1（0–30s）\n【画幅风格】16:9 横屏\n【场景资产】@SCN-厅\n"
+        "【核心人物】@甲\n【站位声明】@甲（画面左）\n【时间轴分镜】\n"
+        "00:00-00:04 [镜头1] 中景 · 平视 · 固定。甲走。声音：无。台词：无。\n"
+        "【音效】雨声\n【强制禁止项】字幕\n")
+    assert _d6["segments"] and _d6["segments"][0]["raw"].strip(), "无围栏七段式段应取到投喂原文"
+    assert len(_d6["segments"][0]["shots"]) == 1, "无围栏七段式段应解析出 1 镜"
+
+    # ---- 2026-12-21 回归锁：清单+提示词同节、编码 @CHR-01、括号带 · 、文末附接线单 ----
+    _p2m = (
+        "# 断碑式主档\n"
+        "> 【模型版本】Seedance 2.5（30s×3段=90s · 16:9 横屏）\n"
+        "## P2 · 资产清单与出图提示词（M1 编号占位 · 8 张资产）\n"
+        "| 编码 | 名字 | 视图 / 出图 | @图片N | 附加信息 | 引用段 |\n|---|---|---|---|---|---|\n"
+        "| @CHR-01 | 陆沉舟 | 16:9四格纯图板 | 图1 | 男主 | 段1 |\n"
+        "| @PRP-01 | 黑铁重剑 | 16:9道具四格板 | 图2 | 道具 | 段1 |\n"
+        "### 图1 · 陆沉舟（@CHR-01 · 角色四格板）\n```text\n角色四格提示词正文。\n```\n"
+        "### 图2 · 黑铁重剑（@PRP-01 · 道具四格板）\n```text\n道具四格提示词正文。\n```\n"
+        "## 附 · 《素材接线单》（M1 编号占位 · 用户出图挂载指南）\n"
+        "| 图号 | 资产编码 | 类型 | 用途 |\n|---|---|---|---|\n| 图1 | @CHR-01 | 角色四格板 | 锁脸 |\n"
+        "| 段落 | 时长 | 必挂参考图 |\n|---|---|---|\n| 段1 | 30s | 图1、图2 |\n"
+    )
+    _d7 = parse_md(_p2m)
+    assert _d7["meta"]["模型版本"] == "2.5", f"【模型版本】Seedance 2.5 应回显 2.5，实得 {_d7['meta']}"
+    assert [(a["code"], a["name"]) for a in _d7["assets"]] == [("CHR-01", "陆沉舟"), ("PRP-01", "黑铁重剑")], \
+        f"清单表应去@并只留 2 项，实得 {[(a['code'], a['name']) for a in _d7['assets']]}"
+    assert [(p["code"], p["name"]) for p in _d7["asset_prompts"]] == \
+        [("CHR-01", "陆沉舟（角色四格板）"), ("PRP-01", "黑铁重剑（道具四格板）")], \
+        f"括号带 · 的资产标题应解出对齐 code 与干净名，实得 {[(p['code'], p['name']) for p in _d7['asset_prompts']]}"
+    assert not any("时长" in str(a["code"]) for a in _d7["assets"]), "附录挂载表不得被当资产"
     print("[+] build_board_lite self-test PASSED")
     return 0
 
@@ -1089,7 +1264,7 @@ def main():
     ap.add_argument("--export-json", default=None, help="同时导出结构化 API 载荷 .json 文件")
     # ★P9：A 锁（模型）在 P0 阶段由用户选定，七段式稿内通常不写；看板作为回显面
     #   需要能承接外部传入，否则永远报「A 锁未锁定」，与已锁定的事实矛盾。
-    ap.add_argument("--model", default=None, help="A 锁模型版本（2.5 / 2.0），稿内未写时用于回显")
+    ap.add_argument("--model", default=None, help="A 锁模型版本（2.6 / 2.5 / 2.0），稿内未写时用于回显")
     ap.add_argument("--aspect", default=None, help="B 锁画幅（9:16 / 16:9 / 21:9），稿内未写时用于回显")
     ap.add_argument("--assets-from", default=None,
                     help="资产另册路径（主档未写「资产另册：」或路径不可解析时显式指定）")

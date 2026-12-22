@@ -30,6 +30,9 @@ class P12Tests(unittest.TestCase):
         other = copy.deepcopy(state['segments'][0])
         other.update(seg_id='段2', bridge='承接上段末镜；示例同场，真实尾帧待生成后核验。')
         other['shots'][0]['spec'] = '全景 · 35mm · 略仰 · 缓拉'
+        # ★ 2026-12-09：整段深拷贝会让段末与下段首镜同人开口（C1b-CROSS-SEG-SAME 假阳性），
+        #   样例改为下段首镜换对手方开口。
+        other['shots'][0]['dialogue'] = '【陈枭（冷声·克制）：“表，我戴了三年。”】'
         state['segments'].append(other)
         return state
 
@@ -81,8 +84,12 @@ class P12Tests(unittest.TestCase):
             self.assertIn('9:16 竖屏', text)
             self.assertIn('模型锁：2.0', text)
             self.assertNotIn('同场同轴不换场', text)
-            if seam != '1':
-                self.assertNotIn('第 13.5 秒起运动收束', text)
+            if seam == '2':
+                self.assertIn('末 0.5 秒全体人物保持姿态与站位', text)
+            else:
+                self.assertNotIn('末 0.5 秒全体人物保持姿态与站位', text)
+            if seam == '1':
+                self.assertNotIn('接口余量 0.5 秒', text)
 
     def test_c40_scope(self):
         text = ('【画幅风格】16:9\n【场景资产】教室\n【核心人物】@甲\n'
