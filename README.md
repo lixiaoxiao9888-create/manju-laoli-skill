@@ -45,6 +45,34 @@
 | **LLM Wiki 检索** | 根目录 `WIKI_INDEX.md` + `wiki_engine.py`（`--query` 精准召回 / `--build` 刷新 / `--lint` 死链体检），不再首轮全量灌上下文 |
 | **全包冲突清零** | 统一 D 锁编号、场景出图口径（锁 7 三选一 + 室外 16:9 / 室内 21:9）、对话开口阈值（15s ≥3 次）；全包 0 CRLF |
 
+## 🏆 赞助商
+
+感谢以下赞助商对本项目的支持：
+
+| LOGO | 类型 | 赞助商名称 | 说明 | 网站 |
+| --- | --- | --- | --- | --- |
+| <img src="assets/metaso.jpg" alt="秘塔科技 MiniMax H3" width="160"> | 企业 | 秘塔科技 | 视频生成 API｜【MiniMax H3】视频生成 1 分钱一秒，我们准备了 8000 张 GPU 支撑服务：768P 低至 0.01 元/秒，1080P 低至 0.016 元/秒。支持直出 30 秒视频、API 兼容 OpenAI 协议、ComfyUI，比本地部署还便宜。【HappyWan】限时折扣：5.8 折！🎁 通过[专属链接注册](https://metaso.cn/minimax-h3/?s=laoli)，即可享受赠送额度及专属优惠 | [metaso.cn](https://metaso.cn/minimax-h3/?s=laoli) |
+| <img src="assets/omniboard.jpg" alt="OmniBoard" width="160"> | 企业 | OmniBoard | 字字动画推出专业漫剧创作工具，从剧本到发行变现全渠道一站式，年卡 Seedance 2.5 低至 0.19/秒 | [omniboard.tv/register?ref=GITHUBADD7DZ](https://omniboard.tv/register?ref=GITHUBADD7DZ) |
+| <img src="assets/himadrama.png" alt="浮瑞万相AI" width="160"> | 企业 | 浮瑞万相AI | 浮瑞万相AI旗下喜马抓马 AI 视听全链路综合服务平台，HimaStudio 多模态 AI 视听创作平台及线上 OPC 社区 · 深度适配漫剧老李 Skill | [himadrama.com](https://www.himadrama.com) |
+| <img src="assets/dianzhong.png" alt="点众" width="160"> | 企业 | 点众 | 开放全 IP 库，超创与公司自制权限相同，可看到典藏版、爆款剧、精品剧的 IP | [点众开放 IP 库](https://vcnti1p0lovd.feishu.cn/wiki/W3zvwKqzJiVRDqkvooEckIZgnFh) |
+| <img src="assets/dogcoding.png" alt="DogCoding" width="140"> | 企业 | DogCoding | 大模型 API 中转网关：统一标准化接口，聚合多家大模型，提供请求转发、协议转换、密钥管理、配额控制、用量统计、故障降级能力 | [dogcoding.cn](https://dogcoding.cn/) |
+| *（LOGO 占位）* | — | 虚位以待 | 赞助位开放中——让你的产品出现在众多 AI 短剧创作者面前 | [联系我们](mailto:lixiaoxiao9888@gmail.com) |
+
+> 💡 **招商说明**：赞助位对模型渠道、算力平台、API 服务商及创作团队开放。
+> 合作请联系：邮箱 `lixiaoxiao9888@gmail.com` · 微信 `lisenlin998`
+
+### 🎬 分镜引擎专项赞助用户
+
+感谢以下用户赞助分镜引擎的开发（开放中）：
+
+*你的头像将出现在这里。*
+
+| 赞助用户 | 联系方式 |
+| --- | --- |
+| 汤圆（用老李 skills 出剧 · 包算力 · 包发行） | 微信：fush989 |
+
+---
+
 ## 🔥 9 条烧钱 P0 硬红线（任一触发 = `validate_prompt.py` FAIL，不准出稿）
 
 | # | 码 | 红线 | 一句话记法 |
@@ -169,32 +197,6 @@ manju-laoli-skill/
 
 ---
 
-## 🏆 赞助商
-
-感谢以下赞助商对本项目的支持：
-
-| LOGO | 类型 | 赞助商名称 | 说明 | 网站 |
-| --- | --- | --- | --- | --- |
-| <img src="assets/metaso.jpg" alt="秘塔科技 MiniMax H3" width="160"> | 企业 | 秘塔科技 | 视频生成 API｜【MiniMax H3】视频生成 1 分钱一秒，我们准备了 8000 张 GPU 支撑服务：768P 低至 0.01 元/秒，1080P 低至 0.016 元/秒。支持直出 30 秒视频、API 兼容 OpenAI 协议、ComfyUI，比本地部署还便宜。【HappyWan】限时折扣：5.8 折！🎁 通过[专属链接注册](https://metaso.cn/minimax-h3/?s=laoli)，即可享受赠送额度及专属优惠 | [metaso.cn](https://metaso.cn/minimax-h3/?s=laoli) |
-| <img src="assets/omniboard.jpg" alt="OmniBoard" width="160"> | 企业 | OmniBoard | 字字动画推出专业漫剧创作工具，从剧本到发行变现全渠道一站式，年卡 Seedance 2.5 低至 0.19/秒 | [omniboard.tv/register?ref=GITHUBADD7DZ](https://omniboard.tv/register?ref=GITHUBADD7DZ) |
-| <img src="assets/himadrama.png" alt="浮瑞万相AI" width="160"> | 企业 | 浮瑞万相AI | 浮瑞万相AI旗下喜马抓马 AI 视听全链路综合服务平台，HimaStudio 多模态 AI 视听创作平台及线上 OPC 社区 · 深度适配漫剧老李 Skill | [himadrama.com](https://www.himadrama.com) |
-| <img src="assets/dianzhong.png" alt="点众" width="160"> | 企业 | 点众 | 开放全 IP 库，超创与公司自制权限相同，可看到典藏版、爆款剧、精品剧的 IP | [点众开放 IP 库](https://vcnti1p0lovd.feishu.cn/wiki/W3zvwKqzJiVRDqkvooEckIZgnFh) |
-| <img src="assets/dogcoding.png" alt="DogCoding" width="140"> | 企业 | DogCoding | 大模型 API 中转网关：统一标准化接口，聚合多家大模型，提供请求转发、协议转换、密钥管理、配额控制、用量统计、故障降级能力 | [dogcoding.cn](https://dogcoding.cn/) |
-| *（LOGO 占位）* | — | 虚位以待 | 赞助位开放中——让你的产品出现在众多 AI 短剧创作者面前 | [联系我们](mailto:lixiaoxiao9888@gmail.com) |
-
-> 💡 **招商说明**：赞助位对模型渠道、算力平台、API 服务商及创作团队开放。
-> 合作请联系：邮箱 `lixiaoxiao9888@gmail.com` · 微信 `lisenlin998`
-
-### 🎬 分镜引擎专项赞助用户
-
-感谢以下用户赞助分镜引擎的开发（开放中）：
-
-*你的头像将出现在这里。*
-
-| 赞助用户 | 联系方式 |
-| --- | --- |
-| 汤圆（用老李 skills 出剧 · 包算力 · 包发行） | 微信：fush989 |
-
 ---
 
 ---
@@ -293,7 +295,6 @@ python short-drama-director/scripts/wiki_engine.py --query "opening locks"
 </td>
 </tr>
 </table>
-
 
 ## V9.0.0 稳定性能力与边界
 
