@@ -40,7 +40,7 @@
 | `sd-script-engine/SKILL.md` | sd-script-engine · 剧本创作与小说改编引擎 | 角色定位 / 与总控和套装的关系 / 触发词与进入 | `dialogue-naturalization.md`, `episode-planning.md`, `external-script-polish.md` |
 | `sd-storyboard-engine/SKILL.md` | sd-storyboard-engine · 分镜引擎（短剧视感版） | 角色定位 / 与总控的关系（套装契约） / 术语口径 | `blocking-direction.md`, `crowd-behavior-direction.md`, `duration-and-pacing-law.md` |
 | `sd-xuanhuan-engine/SKILL.md` | sd-xuanhuan-engine · 玄幻仙侠打戏专精引擎 | 角色定位 / 与总控 short-drama-director / 触发与调用时机 | `arsenal-moves-library.md`, `arsenal-parameter-library.md`, `blocking-direction.md` |
-| `short-drama-director/SKILL.md` | 漫剧老李 AIGC 全流程 Skill · V9.0.0 精简套装版（四层纵深架构 · 全平… | ★ 使用入口（先读这条 · 用户视角） / 任务前置强制锁定：市场合规轨 / 〇·1·素材来 / 系统架构与专业规则库索引 | `3.md`, `acting-direction.md`, `agent-platform-adapters.md` |
+| `short-drama-director/SKILL.md` | 漫剧老李 AIGC 全流程 Skill · V9.0.0 正式版（四层纵深架构 · 全平… | ★ 使用入口（先读这条 · 用户视角） / 任务前置强制锁定：市场合规轨 / 〇·1·素材来 / 系统架构与专业规则库索引 | `3.md`, `acting-direction.md`, `agent-platform-adapters.md` |
 | `short-drama-director/references/agent-platform-adapters.md` | 多平台 Agent 架构与国产工作流适配规范 (Multi-Agent Platform Ad… | 平台差异与核心适配机制 / 平台专属适配规范 / 全平台通用指令路由一览 | `aspect-ratio-adaptation.md` |
 | `short-drama-director/references/asset-first-pipeline.md` | AI 短剧全流程 Asset-First 六阶段生产管线 (Asset-First Pipel… | 核心原则（铁律） / 六阶段总览 / P2 数字资产包执行细则 | `agent-platform-adapters.md`, `aspect-ratio-adaptation.md`, `asset-delivery-modes.md` |
 | `short-drama-director/references/master-handbook.md` | 漫剧老李 AIGC 全流程导演手册（V9.0.0 · 总控精简下沉权威） | ★ 使用入口（先读这条 · 用户视角） / 任务前置强制锁定：三组 8 项必选锁（市场合规  / 系统架构与专业规则库索引 | `3.md`, `acting-direction.md`, `agent-platform-adapters.md` |
