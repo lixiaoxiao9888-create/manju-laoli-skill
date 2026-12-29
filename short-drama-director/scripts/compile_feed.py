@@ -185,15 +185,32 @@ def compile_project_to_feed(state):
                     f"@{cname}：{age}，{body}，{look}（同一张脸跨镜锁定），声线锁：{vlock}{dev_str}"
                 )
 
+        # ★V9.5.21：群像/群演资产（GRP-N）——【站位声明】里点名的群演/背景板必须有可 @ 资产位，
+        #   不能一律降级成不具名密度句（用户 2026-12-28 裁定：「该是背景板的、该是群演的，
+        #   就要把该艾特的位置留出来，这都是最基础的能力」）。写法与 @CHR 同栏同待遇：
+        #   `@差役（@GRP-01，参考图8，群像：大理寺差役×2，无台词）`
+        groups = state.get("groups", {})
+        for gname, ginfo in groups.items():
+            gfig = ginfo.get("fig_no")
+            gcode = ginfo.get("id", "GRP-01")
+            gdesc = ginfo.get("desc", "")
+            if mode != "M0" and gfig:
+                used_figs.append((gfig, f"群像·{gname}", f"锁定{gname}统一制式、体态与年龄构成", "不控制个体站位、动作与表情"))
+                cast_parts.append(f"@{gname}（@{gcode}，参考图{gfig}，群像：{gdesc}）")
+            else:
+                cast_parts.append(f"@{gname}（群像：{gdesc}）")
+
         # 组装道具锚点（如有）
         for pname, pinfo in props.items():
             pfig = pinfo.get("fig_no")
             mdesc = pinfo.get("material_desc", "")
+            _mount = str(pinfo.get("mount", "") or "").strip()
+            _msuffix = f"，挂点：{_mount}" if _mount else ""
             if mode != "M0" and pfig:
                 used_figs.append((pfig, f"道具·{pname}", f"锁定{pname}外观形制与材质", "不控制持握人物与运动轨迹"))
-                scn_tag += f"；@PRP-{pname}（参考图{pfig}）"
+                scn_tag += f"；@PRP-{pname}（参考图{pfig}{_msuffix}）"
             else:
-                scn_tag += f"；@PRP-{pname}（{mdesc}）"
+                scn_tag += f"；@PRP-{pname}（{mdesc}{_msuffix}）"
 
         standing_str = "；".join(seg.get("standing", []))
         # ★P9 修（C40d 缺口）：C 类段必须显式写「除 @X 外无其他人物」——
@@ -256,7 +273,7 @@ def compile_project_to_feed(state):
             f"【画幅风格】{aspect} {_orientation_word(aspect)}，{era}，{style_card}，{seg_type}（aspect_ratio={aspect}）",
             f"【场景资产】{scn_tag}",
             f"【核心人物】{'；'.join(cast_parts)}",
-            f"【站位声明】{standing_str}{_c_decl}" + (f" 机位侧={seg.get('camera_side', '基准机位侧')} | 固定可见锚={seg.get('fixed_anchor', '房间主墙与固定家具')}" if (total_segs >= 2 and "机位侧=" not in standing_str and "固定可见锚=" not in standing_str) else ""),
+            f"【站位声明】{standing_str}{_c_decl}" + (f" 机位侧={seg.get('camera_side', '基准机位侧')} | 固定可见锚={seg.get('fixed_anchor', '房间主墙（后墙）、固定家具（画面中·中）')}" if (total_segs >= 2 and "机位侧=" not in standing_str and "固定可见锚=" not in standing_str) else ""),
             "【时间轴分镜】",
             *shot_lines,
             f"【音效】{sfx_sum}",
@@ -329,6 +346,15 @@ def self_test():
     assert "9:16 竖屏" in _md9, "竖屏画幅被写成非竖屏（P11 Bug 复发）"
     assert "9:16 横屏" not in _md9, "「9:16 横屏」自相矛盾文案复发"
 
+    # 0c. 群像/群演资产位（fix7）：state 带 groups → 投喂稿必须产出可 @ 的 GRP 资产（@GRP-xx + 参考图N）
+    _stg = _copy.deepcopy(st)
+    _stg["groups"] = {"保安": {"id": "GRP-01", "fig_no": 5, "desc": "黑西装保安×2，无台词"}}
+    _mdg = compile_project_to_feed(_stg)
+    assert "@保安（@GRP-01，参考图5，群像：黑西装保安×2，无台词）" in _mdg, \
+        "群像资产未进【核心人物】（应为 `@保安（@GRP-01，参考图5，群像：…）`）"
+    assert "群像·保安" in _mdg, "群像资产未进《素材接线单》"
+    assert "| 图5 | 群像·保安 |" in _mdg, "群像资产未接线单登记图号"
+
     # 1. 对账校验
     iss_s, wrn_s = sd_core.verify_feed_against_state(feed_md, st)
     assert not iss_s and not wrn_s, f"state verify failed: {iss_s} / {wrn_s}"
@@ -369,7 +395,7 @@ def self_test():
 
 
 def build_g7_mount_table(segments_meta):
-    """V9.0.0：为多段投喂稿自动生成《逐段参考图挂载表》（G7-MOUNT）"""
+    """V9.5.21：为多段投喂稿自动生成《逐段参考图挂载表》（G7-MOUNT）"""
     if not segments_meta:
         return ""
     lines = [
@@ -386,7 +412,7 @@ def build_g7_mount_table(segments_meta):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="漫剧老李 V9.0.0 P4 投喂自动装配编译器")
+    ap = argparse.ArgumentParser(description="漫剧老李 V9.5.21 P4 投喂自动装配编译器")
     ap.add_argument("--state", help="project_state.json 路径")
     ap.add_argument("--out", help="输出投喂稿 .md 路径（不指定则打印到标准输出）")
     ap.add_argument("--self-test", action="store_true")

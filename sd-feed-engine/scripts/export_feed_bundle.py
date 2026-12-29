@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""sd-feed-engine V9.0.0 结构化投喂包导出器（支持 JSON 与 CSV 批量导出）
+"""sd-feed-engine V9.5.21 结构化投喂包导出器（支持 JSON 与 CSV 批量导出）
 
 用法:
     python sd-feed-engine/scripts/export_feed_bundle.py <投喂稿.md> [-o feed_bundle.json] [--csv feed_shots.csv]
@@ -105,7 +105,7 @@ def self_test():
 def main():
     if "--self-test" in sys.argv:
         return self_test()
-    p = argparse.ArgumentParser(description="sd-feed-engine V9.0.0 结构化投喂包导出器")
+    p = argparse.ArgumentParser(description="sd-feed-engine V9.5.21 结构化投喂包导出器")
     p.add_argument("feed_md", help="终检通过的投喂稿 .md")
     p.add_argument("-o", "--out", default=None, help="输出 JSON 文件路径")
     p.add_argument("--csv", default=None, help="输出逐镜 CSV 文件路径（适合多维表格/批处理）")

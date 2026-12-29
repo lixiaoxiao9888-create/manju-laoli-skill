@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""漫剧老李 AIGC · LLM Wiki 轻量知识检索与索引引擎（V9.0.0 · 零第三方依赖）
+"""漫剧老李 AIGC · LLM Wiki 轻量知识检索与索引引擎（V9.5.21 · 零第三方依赖）
 
 用法：
     python3 short-drama-director/scripts/wiki_engine.py --build          # 重新编译根目录 WIKI_INDEX.md
@@ -18,7 +18,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 PKG_ROOT = SCRIPT_DIR.parent.parent  # manju-laoli-skill/
 WIKI_INDEX_PATH = PKG_ROOT / "WIKI_INDEX.md"
 
-SKIP_NAMES = {"CHANGELOG.md", "RELEASE_NOTES_V8.6.0.md", "RELEASE_NOTES_V9.0.0.md", "README.md", "WIKI_INDEX.md", "LICENSE"}
+SKIP_NAMES = {"CHANGELOG.md", "RELEASE_NOTES_V8.6.0.md", "RELEASE_NOTES_V9.1.0.md", "README.md", "WIKI_INDEX.md", "LICENSE"}
 
 # 8 大核心主题域路由规则（按目录与文件名自动归类）
 TOPIC_RULES = [

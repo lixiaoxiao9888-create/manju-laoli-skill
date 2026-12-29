@@ -1,5 +1,5 @@
 # FACS 动作单元（AU）完整字典
-> ℹ️ **V9.0.0 归属声明**：本文件归属表演词库/专项细则层，**总控表演调度唯一权威见 `short-drama-director/references/acting-direction.md`**。
+> ℹ️ **V9.5.21 归属声明**：本文件归属表演词库/专项细则层，**总控表演调度唯一权威见 `short-drama-director/references/acting-direction.md`**。
 
 
 > 依据 Ekman & Friesen 的 Facial Action Coding System：每个 AU 是**一组可独立做出、肉眼可辨**的面部动作，标注其主要肌肉与形态。写提示词时写"可见形态"（肌肉名可省），让模型知道画面上要出现什么。

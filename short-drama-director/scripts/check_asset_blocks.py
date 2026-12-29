@@ -150,6 +150,12 @@ def check_block(number, title, body, kind):
     elif not re.search(r"16\s*[:：]\s*9", body):
         errors.append(f"A2 {tag} 未写明「16:9」整板比例（资产板固定 16:9，不随成片画幅变）")
 
+    # A2-FRONTLOAD: 比例必须前置在提示词开头 120 字内（防偷藏在末尾被生图模型忽略）
+    _head120 = body.lstrip()[:120]
+    if not re.search(r"(?:16\s*[:：]\s*9|21\s*[:：]\s*9|3\s*[:：]\s*2|9\s*[:：]\s*16)", _head120):
+        if re.search(r"(?:16\s*[:：]\s*9|21\s*[:：]\s*9|3\s*[:：]\s*2|9\s*[:：]\s*16)", body):
+            errors.append(f"A2-FRONTLOAD {tag} 比例标注未前置（藏在提示词中后段）——必须将【比例：XX:XX】【画风：...】写在提示词最开头")
+
     if kind == "白模轴测站位图":
         if not re.search(r"@[^\s]+母版|参考图\s*@|基于参考图|场景母版", body):
             errors.append(f"A8 {tag} 白模轴测站位图未预留「@场景母版」参考底图位——必须先出场景母版再垫图生成，防两图空间打架")
@@ -205,6 +211,71 @@ def check_block(number, title, body, kind):
             _pos_body = re.split(r"negative\s+prompt|反漂移清单|禁2", body, maxsplit=1, flags=re.I)[0]
             if re.search(r"2\s*[×xX*]\s*2|左上.*右上.*左下.*右下", _pos_body) and not re.search(r"八格|8格|3:2", title + _pos_body):
                 errors.append(f"A4-LAYOUT {tag} 16:9 角色四格纯图板必须为「横向并排（1×4）」，严禁写成 2×2 田字格压扁全身立绘")
+
+        # V9.5.21 L3 下沉：高格调角色美学与三通道画风隔离硬门禁（A10~A13 · 压力测试加固版）
+        _chr_pos = re.split(r"negative\s+prompt|反漂移清单|负向|强制禁止|禁2", body, maxsplit=1, flags=re.I)[0]
+
+        # A10: 死白/平光证件照背景（覆盖中英文常见变体，豁免"无死白/非纯白"否定写法）
+        _m_bg = re.search(
+            r"(?<!告别)(?<!拒绝)(?<!禁用)(?<!禁止)(?<!严禁)(?<!不要)(?<!避免)(?<![无非不])(#FFFFFF|纯白色?底|纯白色?无缝?背景|死白背景|平光直拍|平光影棚|白底证件照|证件照质感|pure\s+white\s+(?:studio\s+)?(?:background|backdrop)|flat\s+lighting|passport\s+photo)",
+            _chr_pos,
+            re.I,
+        )
+        if _m_bg:
+            errors.append(
+                f"A10-PASSPORT-BG {tag} 角色资产命中死白/平光证件照词「{_m_bg.group(1)}」"
+                "——请改为「柔和浅暖米灰 / 高级柔雾浅冷灰无缝影棚背景 + 30°~45°电影三点柔光与发丝轮廓光」"
+            )
+
+        # A11: 廉价通用服装裸词（覆盖 黑西装/白衬衫/白色连衣裙/大红裙/蓝夹克/白T恤/普通高跟鞋/黑皮鞋，豁免已有材质剪裁升级或 B 级配角）
+        _is_explicit_lead = bool(re.search(r"S级|主角|男主|女主|核心角色", title + _chr_pos))
+        _is_hard_exempt = bool(re.search(r"B级|配角|长辈|老年|反差轨|战损|落魄|沧桑|底层|市井|渔民|老人|保安|杂役", title + _chr_pos))
+        _is_b_tier = _is_hard_exempt or (bool(re.search(r"反派|中年", title + _chr_pos)) and not _is_explicit_lead)
+        _m_gen = re.search(
+            r"(?<![暗重深浅灰丝绒毛呢棉麻])(黑色?西装|黑色?西服|白色?衬衫|大红裙|红色?连衣裙|白色?连衣裙|蓝色?夹克|休闲夹克|白T恤|普通高跟鞋|普通?黑皮鞋)",
+            _chr_pos,
+        )
+        _has_couture = re.search(
+            r"精纺羊毛|斜裁真丝|重磅真丝|磨砂小牛皮|固特异|戗驳头|双排扣|暗纹织锦|素绉缎|重磅织锦|羊绒|粗花呢|真丝缎",
+            _chr_pos,
+        )
+        if _m_gen and not _has_couture and not _is_b_tier:
+            warns.append(
+                f"A11-GENERIC-OUTFIT {tag} 命中廉价通用服装词「{_m_gen.group(1)}」且缺面料/剪裁升级"
+                "——请改为「低饱和主色 + 具体面料材质（重磅精纺羊毛/斜裁真丝缎/磨砂小牛皮）+ 领型剪裁与 10% 微配饰」"
+            )
+
+        # A12: 主角/青年角色防写土门禁（默认保护所有未显式声明 B 级/配角/老年/战损的角色，且豁免"无/零/没有"否定表达）
+        _age_m = re.search(r"(\d{2})\s*岁", _chr_pos)
+        _is_older_age = bool(_age_m and int(_age_m.group(1)) >= 45)
+        if not _is_b_tier and not _is_older_age:
+            _m_aged = re.search(
+                r"(?<![无零非不])(?<!没有)(明显毛孔|粗大毛孔|熬夜眼袋|明显法令纹|深法令纹|油光满面|粗糙红褐)",
+                _chr_pos,
+            )
+            if _m_aged:
+                errors.append(
+                    f"A12-LEAD-AGED {tag} 主角/青年角色正向描写混入拉低颜值的老态词「{_m_aged.group(1)}」"
+                    "——请删除并改用清透骨相与柔和光影过渡词；仅 B 级配角、≥45岁长辈或独立战损造型允许使用"
+                )
+
+        # A13: 写实实拍 / 3D国漫 / 2D动画三通道画风隔离（先查多通道碰撞，再查单通道串词）
+        _live_hit = re.search(r"(电影摄影实拍|实拍人像|真人摄影|单反棚拍|真实毛孔|胶片颗粒实拍)", _chr_pos)
+        _3d_hit = re.search(r"(3D\s*国漫|3D\s*建模|3D\s*渲染|UE\s*5|虚幻\s*5|次表面散射|(?<![A-Za-z])PBR(?![A-Za-z]))", _chr_pos, re.I)
+        _2d_hit = re.search(r"(2D\s*动画|赛璐璐|厚涂插画|二次元动漫|手绘线稿)", _chr_pos, re.I)
+        _channels = []
+        if _live_hit:
+            _channels.append(("写实实拍", _live_hit.group(1)))
+        if _3d_hit:
+            _channels.append(("3D国漫", _3d_hit.group(1)))
+        if _2d_hit:
+            _channels.append(("2D动画", _2d_hit.group(1)))
+        if len(_channels) >= 2:
+            _desc = " × ".join(f"{c}「{w}」" for c, w in _channels)
+            errors.append(
+                f"A13-STYLE-BLEED {tag} 检出跨通道画风混写（{_desc}）"
+                "——写实实拍 / 3D国漫 / 2D动画三通道严禁混词，请严格对齐 I 锁单一画风基底"
+            )
 
     if kind == "道具":
         if "道具设定图" not in body:
@@ -285,6 +356,73 @@ def self_test():
     if _e_g5_ok:
         print("FAIL self-test: 合规五宫格不应误报", _e_g5_ok)
         ok = False
+
+
+    # 5) V9.5.21 A10~A13 美学与画风隔离门禁红绿灯自测
+    _pos_head = "16:9 全图共 4 格，五官 10 项锁定，图底声纹波形，Voice Description: Warm low voice. "
+    _neg_tail = " Negative prompt: fifth panel, different face."
+    _e10, _ = check_block(7, "图7 · 主角甲（角色四格立绘）", _pos_head + "纯白底 #FFFFFF 平光直拍。" + _neg_tail, "角色")
+    if not any("A10-PASSPORT-BG" in x for x in _e10):
+        print("FAIL self-test: A10 死白平光背景应报错", _e10)
+        ok = False
+    _, _w11 = check_block(8, "图8 · 主角乙（角色四格立绘）", _pos_head + "柔和浅暖米灰无缝影棚背景，身穿黑色西装和白衬衫。" + _neg_tail, "角色")
+    if not any("A11-GENERIC-OUTFIT" in x for x in _w11):
+        print("FAIL self-test: A11 廉价通用服装词应报 WARN", _w11)
+        ok = False
+    _e12, _ = check_block(9, "图9 · S级女主（角色四格立绘）", _pos_head + "柔和浅暖米灰无缝影棚背景，脸上有明显毛孔和熬夜眼袋。" + _neg_tail, "角色")
+    if not any("A12-LEAD-AGED" in x for x in _e12):
+        print("FAIL self-test: A12 S级主角老态词应报错", _e12)
+        ok = False
+    _e13, _ = check_block(10, "图10 · 写实男主（角色四格立绘）", _pos_head + "电影摄影实拍人像，UE5 次表面散射皮肤。" + _neg_tail, "角色")
+    if not any("A13-STYLE-BLEED" in x for x in _e13):
+        print("FAIL self-test: A13 写实通道混入 UE5/次表面散射应报错", _e13)
+        ok = False
+    _e_clean, _w_clean = check_block(
+        11, "图11 · S级男主（角色四格立绘）",
+        _pos_head + "电影摄影实拍人像，柔和浅暖米灰无缝影棚背景，30°柔和伦勃朗主光，炭墨灰重磅精纺羊毛双排扣大驳头西装配象牙白重磅真丝衬衫。" + _neg_tail,
+        "角色",
+    )
+    if _e_clean or _w_clean:
+        print("FAIL self-test: 合规高格调角色块不应误报", _e_clean, _w_clean)
+        ok = False
+
+
+    # 6) V9.5.21 压力测试新增回归：英文死白底、无S级标签青年主角、否定词免误杀、双通道混写碰撞
+    _e10_en, _ = check_block(12, "图12 · 主角丙（角色四格立绘）", _pos_head + "pure white background, flat lighting." + _neg_tail, "角色")
+    if not any("A10-PASSPORT-BG" in x for x in _e10_en):
+        print("FAIL self-test: A10 英文 pure white background 应报错", _e10_en)
+        ok = False
+    _e12_neg, _ = check_block(13, "图13 · S级女主（角色四格立绘）", _pos_head + "柔和浅暖米灰无缝影棚背景，清透无明显毛孔、无眼袋，斜裁真丝缎长裙。" + _neg_tail, "角色")
+    if _e12_neg:
+        print("FAIL self-test: A12 '无明显毛孔/无眼袋' 否定表达不应误杀", _e12_neg)
+        ok = False
+    _e13_mix, _ = check_block(14, "图14 · 混搭男主（角色四格立绘）", _pos_head + "电影摄影实拍人像，3D国漫风格，UE5渲染。" + _neg_tail, "角色")
+    if not any("A13-STYLE-BLEED" in x for x in _e13_mix):
+        print("FAIL self-test: A13 双通道混写(实拍×3D国漫)应报错", _e13_mix)
+        ok = False
+
+
+    # 7) V9.5.21 二次压测新增回归：告别死白不误杀、写实混PBR必拦、反派男主仍受A12保护
+    _e10_neg, _ = check_block(15, "图15 · 女主（角色四格立绘）", _pos_head + "告别死白背景，拒绝纯白底，改用柔和浅暖米灰无缝影棚背景，斜裁真丝缎长裙。" + _neg_tail, "角色")
+    if _e10_neg:
+        print("FAIL self-test: A10 '告别死白背景/拒绝纯白底' 不应误杀", _e10_neg)
+        ok = False
+    _e13_pbr, _ = check_block(16, "图16 · 写实男主（角色四格立绘）", _pos_head + "电影摄影实拍人像，PBR材质渲染。" + _neg_tail, "角色")
+    if not any("A13-STYLE-BLEED" in x for x in _e13_pbr):
+        print("FAIL self-test: A13 写实通道混入 PBR 应报错", _e13_pbr)
+        ok = False
+    _e12_vl, _ = check_block(17, "图17 · 反派男主（角色四格立绘）", _pos_head + "柔和浅暖米灰无缝影棚背景，28岁，粗糙红褐斑块与熬夜眼袋。" + _neg_tail, "角色")
+    if not any("A12-LEAD-AGED" in x for x in _e12_vl):
+        print("FAIL self-test: A12 '反派男主' 不应被反派词误豁免", _e12_vl)
+        ok = False
+
+
+    # 8) V9.5.21 第三批压测新增回归：中英空格变体（3D 建模 / 2D 动画 / UE 5）必拦
+    for _idx, _txt in [(18, "电影摄影实拍人像，3D 建模质感。"), (19, "电影摄影实拍人像，2D 动画风格。"), (20, "电影摄影实拍人像，UE 5 引擎渲染。")]:
+        _e_sp, _ = check_block(_idx, f"图{_idx} · 空格变体测试（角色四格立绘）", _pos_head + _txt + _neg_tail, "角色")
+        if not any("A13-STYLE-BLEED" in x for x in _e_sp):
+            print(f"FAIL self-test: A13 中英空格变体未拦截: {_txt}", _e_sp)
+            ok = False
 
     print("[+] check_asset_blocks self-test", "PASSED" if ok else "FAILED")
     return 0 if ok else 1

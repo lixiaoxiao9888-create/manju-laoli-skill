@@ -1,5 +1,5 @@
 # 角色资产锁定、4 View 资产板与 3D 空间快照规范 (Asset & Spatial Ledger)
-> ℹ️ **V9.0.0 归属与从属声明**：本文件为空间站位体系的细分工具/台账格式参考；**段内站位决策唯一权威见 `short-drama-director/references/blocking-direction.md`**，**跨段衔接唯一权威见 `short-drama-director/references/segment-splicing.md`**，口径冲突时以两份主权威为准。
+> ℹ️ **V9.5.21 归属与从属声明**：本文件为空间站位体系的细分工具/台账格式参考；**段内站位决策唯一权威见 `short-drama-director/references/blocking-direction.md`**，**跨段衔接唯一权威见 `short-drama-director/references/segment-splicing.md`**，口径冲突时以两份主权威为准。
 
 
 > 🔗 **流程位置：P2 数字资产包·分批出图（见 `asset-first-pipeline.md` ★权威）**。本规范是**出图执行规范**——P2 阶段按此直接生成可投喂的资产参考图，不是只写描述。产出物 = 角色 4 View 资产板 / 场景资产图（母版 + 九宫格；机位调度版或战斗站位版按需）/ 道具图，进入《资产图册》供 P3/P4 引用。**文字描述只是出图提示词，不是资产本身。**

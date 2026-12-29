@@ -210,14 +210,15 @@ class ProjectBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "out"
             bundle.export_bundle(self.data, output)
-            self.assertEqual({p.name for p in output.iterdir()}, {"assets-prompts.md", "P3CLEAN_GRID.md"})
+            self.assertEqual({p.name for p in output.iterdir()}, {"assets-prompts.md", "P3CLEAN_GRID.md", "studio_master.md"})
             docs = {p.name: p.read_text(encoding="utf-8") for p in output.iterdir()}
             self.assertEqual(docs, bundle.render(self.data, bundle.validate(self.data)))
-            for document in docs.values():
+            for doc_name, document in docs.items():
                 self.assertIn("needs_review", document)
                 for segment in self.data["segments"]:
                     for shot in segment["shots"]:
-                        self.assertIn(f"### {shot['id']} [{shot['start']}-{shot['end']}s]", document)
+                        if doc_name != "studio_master.md":
+                            self.assertIn(f"### {shot['id']} [{shot['start']}-{shot['end']}s]", document)
                         self.assertIn(shot["action"], document)
                         self.assertIn(shot["camera"], document)
                         for dialogue in shot["dialogues"]:
@@ -287,6 +288,17 @@ class ProjectBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             bundle.export_bundle(self.data, Path(temp) / "out")
             self.assertIn("DIALOGUE_BUDGET", (Path(temp) / "out" / "P3CLEAN_GRID.md").read_text(encoding="utf-8"))
+
+    def test_studio_master_roundtrip_into_board_lite(self):
+        import build_board_lite as bbl
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp) / "out"
+            bundle.export_bundle(self.data, out_dir)
+            sm = out_dir / "studio_master.md"
+            self.assertTrue(sm.is_file())
+            parsed = bbl.parse_md(sm.read_text(encoding="utf-8"))
+            self.assertEqual(len(parsed["assets"]), len(self.data["assets"]))
+            self.assertEqual(len(parsed["segments"]), len(self.data["segments"]))
 
 
 if __name__ == "__main__":

@@ -299,7 +299,7 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="漫剧老李 V9.0.0 动态原文切片器")
+    ap = argparse.ArgumentParser(description="漫剧老李 V9.5.21 动态原文切片器")
     ap.add_argument("--stage", default="P3", choices=["P0", "P1", "P2", "P3", "P4", "P5", "p0", "p1", "p2", "p3", "p4", "p5"])
     ap.add_argument("--combat", default="none", choices=["none", "R1", "R2", "R3", "r1", "r2", "r3"])
     ap.add_argument("--model", default="2.5", choices=["2.6", "2.5", "2.0"])

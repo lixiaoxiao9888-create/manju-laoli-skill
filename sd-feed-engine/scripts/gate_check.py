@@ -230,7 +230,7 @@ def check_asset_mode(text, mode_arg, fails, warns):
 
 def speech_seconds(line, tone):
     """估算台词秒数 → (最快可行, 最慢舒适, 字数, lo, hi)
-    need_fast = n/hi + pause  ← ★判定基准（V9.0.0：hi 通常 = 7 字/秒）
+    need_fast = n/hi + pause  ← ★判定基准（V9.5.21：hi 通常 = 7 字/秒）
     need_slow = n/lo + pause  ← 舒适参考
     """
     lo, hi = SPEED_DEFAULT[0], SPEED_DEFAULT[1]
@@ -293,15 +293,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('path', nargs='?')
     ap.add_argument('--model', default='2.5')
-    ap.add_argument('--assets', type=int, default=9, help='项目资产库总图数')
+    ap.add_argument('--assets', type=int, default=0,
+                    help='项目资产库总图数（0=按稿内 P2 资产表/素材接线单自动识别最大图号；V9.5.21 修：原默认值 9 会把 11 图项目的 图10/图11 误判越库）')
     ap.add_argument('--img-limit', type=int, default=0, dest='img_limit',
                     help='闸门5 单组图片上限手动覆盖（0=按 --model 分档：2.6→50 / 2.5→30 / 2.0→9 ）。'
                          '2026-10-17 新增：原实现写死 9，不读模型')
     ap.add_argument('--mode', default='auto', choices=['auto', 'M0', 'M1', 'M2', 'm0', 'm1', 'm2'],
-                    help='素材形态（V9.0.0）：auto=按交付稿首行「素材形态：Mx」声明判定，'
+                    help='素材形态（V9.5.21）：auto=按交付稿首行「素材形态：Mx」声明判定，'
                          '未声明时按默认 M1 并告警。权威 = references/asset-delivery-modes.md')
     ap.add_argument('--tol', type=float, default=0.8,
-                    help='闸门2 判定容差(s)：V9.0.0 以最快档 7 字/秒为判定基准，'
+                    help='闸门2 判定容差(s)：V9.5.21 以最快档 7 字/秒为判定基准，'
                          '仅当「字数÷7 + 停顿 > 镜长 + tol」才判真念不完。默认 0.8')
     ap.add_argument('--syntax', default='auto', choices=['auto', 'on', 'off'],
                     help='P14 判据级去重：auto=检测到总控机检引擎就一次性拉取 C 系判据'
@@ -322,13 +323,20 @@ def main():
     if not units:
         print('未找到投喂单元（## 【投喂单元 N/M】格式）'); sys.exit(2)
 
+    # ★V9.5.21：闸门6A 资产库图数——显式 --assets 优先；未指定时按稿内 P2 资产表 /
+    #   素材接线单里定义的 `| 图N |` 行自动识别最大图号（无定义表时回落 9）。
+    #   原实现默认 9：项目一过 9 张图（2.5 上限 30），合法的 图10/图11 必被误判「超出资产库」。
+    if not a.assets:
+        _defined = [int(x) for x in re.findall(r"(?m)\|\s*(?:\**|@)?图(?:片)?\s*(\d+)\**\s*(?:\||[·：:（(])", text)]
+        a.assets = max(_defined) if _defined else 9
+
     print(f'=== 投喂层闸门 + C 系机检（一次跑完）· {os.path.basename(a.path)} · model={a.model} ===')
 
     warns, fails, infos = [], [], []
     mode = check_asset_mode(text, a.mode, fails, warns)
 
-    print(f'投喂单元：{len(units)} 段  |  闸门2 判定基准：最快档 7 字/秒（V9.0.0）'
-          f'  |  素材形态：{mode}（闸门6B · V9.0.0）\n')
+    print(f'投喂单元：{len(units)} 段  |  闸门2 判定基准：最快档 7 字/秒（V9.5.21）'
+          f'  |  素材形态：{mode}（闸门6B · V9.5.21）\n')
 
     # ---- 闸门 0 · 结构完整性（P14 逐条核对后的保留项）----
     #   ⚠️ 去重必须逐条核对，不能按名字匹配：本节四项经实查，
@@ -478,7 +486,7 @@ def _find_engine():
 
 
 def check_g7_g8_v76(text, units=None):
-    """V9.0.0-rev4 逐段空间交接硬检：
+    """V9.5.21-rev4 逐段空间交接硬检：
     - G7-MOUNT / G7-PENDING：多段稿挂载表 WARN 提醒
     - G8-HANDOFF（段2+ 硬阻断 FAIL）：多段稿自第 2 段起，每段必须自带跨段空间交接卡（机位侧= / 固定可见锚= / 世界坐标）
     - G8-ANCHOR-REPEAT（段2+ 硬阻断 FAIL）：多段稿自第 2 段起，【场景资产】或【站位声明】必须复述房间物理锚点（C17i），防模型重排房间
@@ -554,6 +562,8 @@ def run_syntax_engine(path, model, aspect, mode='auto'):
     n_warn = sum(1 for line in out.splitlines() if line.startswith('[!] WARN'))
     if proc.returncode not in (0, 1):
         return max(1, n_fail), n_warn, f'机检引擎异常退出（code={proc.returncode}）——按 fail-closed 判 FAIL'
+    if proc.returncode != 0 and n_fail == 0:
+        return 1, n_warn, f'机检引擎异常退出（code={proc.returncode}，未输出标准 FAIL 行）——按 fail-closed 判 FAIL'
     return n_fail, n_warn, f'机检引擎已跑通（{os.path.basename(engine)} · model={model}）'
 
 

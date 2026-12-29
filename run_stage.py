@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""漫剧老李 AIGC 全流程 Skill · 统一阶段门禁入口 (run_stage.py · V9.0.0-rev4)
+"""漫剧老李 AIGC 全流程 Skill · 统一阶段门禁入口 (run_stage.py · V9.5.25)
 
 将分散在各引擎的阶段检查收口为单入口，避免长流程中漏跑某一环：
     python run_stage.py --stage P0  <00_立项包.md> [--multi-segment]
@@ -26,6 +26,7 @@ SCRIPTS = {
     "check_p45": os.path.join(ROOT, "sd-storyboard-engine/scripts/check_p45.py"),
     "build_board_lite": os.path.join(ROOT, "short-drama-director/scripts/build_board_lite.py"),
     "board_studio": os.path.join(ROOT, "short-drama-director/scripts/board_studio.py"),
+    "validate_seedance_segment_map": os.path.join(ROOT, "sd-qc-engine/scripts/validate_seedance_segment_map.py"),
 }
 
 
@@ -48,14 +49,44 @@ def self_test():
     return 0
 
 
+
+def _infer_project_locks(target_file):
+    """自动从同目录 00_立项包.md 或目标文件自身读取市场/模型/画幅锁，避免未传 CLI 参数时误覆盖。"""
+    import re
+    inferred = {"market": "domestic", "model": "2.5", "aspect": "16:9"}
+    cands = []
+    d = os.path.dirname(os.path.abspath(target_file))
+    for fn in ("00_立项包.md", "00_立项锁.md"):
+        fp = os.path.join(d, fn)
+        if os.path.isfile(fp):
+            cands.append(fp)
+    cands.append(target_file)
+    for fp in cands:
+        try:
+            txt = open(fp, encoding="utf-8", errors="ignore").read()
+        except OSError:
+            continue
+        if re.search(r"海外|overseas", txt, re.I) and re.search(r"赛道|市场|market", txt, re.I):
+            inferred["market"] = "overseas"
+        m_mod = re.search(r"Seedance\s*(2\.6|2\.5|2\.0)|模型版本[^\n]{0,20}(2\.6|2\.5|2\.0)", txt, re.I)
+        if m_mod:
+            inferred["model"] = m_mod.group(1) or m_mod.group(2)
+        m_asp = re.search(r"(9:16|21:9|16:9)", txt)
+        if m_asp:
+            inferred["aspect"] = m_asp.group(1)
+        if fp != target_file:
+            break
+    return inferred
+
+
 def main():
     ap = argparse.ArgumentParser(description="漫剧老李 Skill 统一阶段门禁入口")
-    ap.add_argument("--stage", choices=["P0", "P1", "P2", "P4", "P45"], help="目标阶段")
+    ap.add_argument("--stage", choices=["P0", "P1", "P2", "P3", "P4", "P45", "P5"], help="目标阶段")
     ap.add_argument("file", nargs="?", help="待检查的 Markdown 文件路径")
     ap.add_argument("--multi-segment", action="store_true", help="P0 多段任务（追加 D 锁必填）")
-    ap.add_argument("--market", default="domestic", choices=["domestic", "overseas"], help="P1 发行市场合规轨（默认 domestic 国内精品 12.1 全量合规）")
-    ap.add_argument("--model", default="2.5", choices=["2.6", "2.5", "2.0"], help="P4 模型版本")
-    ap.add_argument("--aspect", default="16:9", help="P4 成片画幅")
+    ap.add_argument("--market", default=None, choices=["domestic", "overseas"], help="P1 发行市场合规轨（省略时自动继承 00_立项包.md，默认 domestic）")
+    ap.add_argument("--model", default=None, choices=["2.6", "2.5", "2.0"], help="P4 模型版本（省略时自动继承 00_立项包.md，默认 2.5）")
+    ap.add_argument("--aspect", default=None, help="P4 成片画幅（省略时自动继承 00_立项包.md，默认 16:9）")
     ap.add_argument("--no-board", action="store_true", help="跳过自动编译侧边栏直开预览 HTML")
     ap.add_argument("--no-bundle", action="store_true", help="跳过自动打包《本地迷你工作台.zip》")
     ap.add_argument("--self-test", action="store_true", help="自检脚本接线完整性")
@@ -72,6 +103,14 @@ def main():
         print(f"[!] 文件不存在：{args.file}")
         return 2
 
+    _locks = _infer_project_locks(args.file)
+    if args.market is None:
+        args.market = _locks["market"]
+    if args.model is None:
+        args.model = _locks["model"]
+    if args.aspect is None:
+        args.aspect = _locks["aspect"]
+
     ok = True
     if args.stage == "P0":
         cmd = [sys.executable, SCRIPTS["check_locks"], args.file]
@@ -84,6 +123,32 @@ def main():
     elif args.stage == "P2":
         ok = _run("P2 资产块结构机检 (check_asset_blocks.py)",
                   [sys.executable, SCRIPTS["check_asset_blocks"], args.file])
+    elif args.stage == "P3":
+        # ★F11 补齐 P3 分镜/故事板阶段门：校验段/镜结构与核心镜头字段，若含故事板网格则联动 check_p45
+        import re as _re
+        _txt = open(args.file, "r", encoding="utf-8", errors="ignore").read()
+        _has_seg = bool(_re.search(r"(?m)^#{2,4}\s+(?:【?投喂单元|段\s*\d|第\s*\d+\s*段|U\d+\b|SEG[-_]?\d+\b)", _txt, _re.I))
+        _has_shot = bool(_re.search(r"(?:\d{2}:\d{2}\s*[-–~]\s*\d{2}:\d{2}|\[\d+\s*[-–~]\s*\d+s?\]|\[镜\s*\d+|###\s*(?:镜|SHOT|S)\s*\d+)", _txt, _re.I))
+        _has_cam = bool(_re.search(r"(特写|近景|中景|全景|远景|推镜|拉镜|摇镜|移镜|跟镜|固定|平视|仰拍|俯拍|过肩)", _txt))
+        print("\n=== [P3 分镜结构与视听要素预检] ===")
+        if not (_has_seg or _has_shot) or not _has_cam:
+            print(f"[-] FAILED: P3 分镜稿缺少有效段/镜结构或景别/运镜字段 (has_seg={_has_seg}, has_shot={_has_shot}, has_cam={_has_cam})")
+            ok = False
+        else:
+            print("[+] PASSED: P3 分镜结构与景别/运镜要素齐全")
+            if _re.search(r"(P4\.5|故事板|CLEAN_GRID|九宫格|四宫格|面板链)", _txt, _re.I):
+                ok = _run("P3 联动故事板规范机检 (check_p45.py)", [sys.executable, SCRIPTS["check_p45"], args.file])
+    elif args.stage == "P5":
+        # ★F11 补齐 P5 成片质检与最终交付门：JSON 分段映射表走 validate_seedance_segment_map，MD 终稿走契约核销 + 工作台预检
+        if args.file.lower().endswith(".json"):
+            ok = _run("P5 分段映射表机检 (validate_seedance_segment_map.py)",
+                      [sys.executable, SCRIPTS["validate_seedance_segment_map"], args.file])
+        else:
+            ok1 = _run("P5 终稿交付契约核销 (audit_contract.py)",
+                       [sys.executable, SCRIPTS["audit_contract"], args.file])
+            ok2 = _run("P5 迷你工作台终检 (board_studio.py --check)",
+                       [sys.executable, SCRIPTS["board_studio"], args.file, "--check"])
+            ok = ok1 and ok2
     elif args.stage == "P45":
         ok = _run("P4.5 预演故事板机检 (check_p45.py)",
                   [sys.executable, SCRIPTS["check_p45"], args.file])
@@ -123,6 +188,20 @@ def main():
             f"  ① 打开「迷你工作台」（推荐·一站式出图/生视频/导剪映）：本地环境运行 `python3 short-drama-director/scripts/board_studio.py \"{args.file}\"` 启动浏览器；网页端引导下载《项目_本地迷你工作台.zip》解压后双击 `一键启动工作台.bat`（Win）或 `一键启动工作台.command`（Mac）。\n"
             "  ② 只要纯 Markdown 文档（.md）：直接交付本集主档供手工复制使用。"
         )
+    _next_map = {
+        "P0": "P1 剧本创作",
+        "P1": "P2 资产拆解与出图提示词",
+        "P2": "P3 分镜与故事板",
+        "P3": "P4 投喂提示词与工作台打包",
+        "P4": "P5 成片质检 / 迷你工作台交付",
+        "P5": "最终成片发布",
+        "P45": "预演故事板交付",
+    }
+    _nxt = _next_map.get(args.stage, "下一阶段")
+    if ok:
+        print(f"[GATE_PASS] 阶段 {args.stage} 前置质检清零 → 准予进入【{_nxt}】")
+    else:
+        print(f"[GATE_BLOCK] 阶段 {args.stage} 存在未清零 FAIL → 严禁进入【{_nxt}】，请先修复并重跑 `--stage {args.stage}`！")
     print(f"\n=== 阶段 {args.stage} 总结论：{'PASSED' if ok else 'FAILED'} ===")
     return 0 if ok else 1
 

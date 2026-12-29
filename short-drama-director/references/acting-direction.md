@@ -1,5 +1,5 @@
 # 表演指导层（Acting Direction · 行为与动机 · ★权威）
-> ★ **V9.0.0 表演与微表情唯一主权威入口**：P3 表演调度以本文件为唯一总入口；按需查表词库路由——① **台词镜神态-动作短句** → `sd-storyboard-engine/references/shot-economy-and-acting.md §五·五`；② **解剖级面部微表情 AU 配方** → `facs-emotion-recipes.md` / `facs-au-dictionary.md`。
+> ★ **V9.5.21 表演与微表情唯一主权威入口**：P3 表演调度以本文件为唯一总入口；按需查表词库路由——① **台词镜神态-动作短句** → `sd-storyboard-engine/references/shot-economy-and-acting.md §五·五`；② **解剖级面部微表情 AU 配方** → `facs-emotion-recipes.md` / `facs-au-dictionary.md`。
 
 
 > 📌 **本文档管的是「角色怎么演」——行为层与动机层**。它回答的是：这个人在这一场里**要什么、被什么挡住、用什么手段争、什么时候换招、嘴上说什么而心里想什么**。

@@ -1,5 +1,5 @@
 # 文戏情绪六阶段生理递进与对白保护 (Wenxi Drama & Micro-Expression)
-> ℹ️ **V9.0.0 归属声明**：本文件归属表演词库/专项细则层，**总控表演调度唯一权威见 `short-drama-director/references/acting-direction.md`**。
+> ℹ️ **V9.5.21 归属声明**：本文件归属表演词库/专项细则层，**总控表演调度唯一权威见 `short-drama-director/references/acting-direction.md`**。
 
 
 > 🔗 **联动**：本文件管"情绪弧线走到哪"（六阶段递进 + 对白保护）；脸上的肌肉具体怎么动，一律交给 `facs-micro-expression.md`（FACS 微表情引擎）——六阶段每一阶段的表情位用 AU 配方落地（如阶段 4 局部泄露 = C5 撒谎泄露配方〔痕〕档）。舞蹈/演武等程式化表演走本文件 §三逐拍语法。

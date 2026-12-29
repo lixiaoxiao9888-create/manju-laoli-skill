@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""sd-feed-engine V9.0.0 提示词一键防穿帮清洗器（--autofix）
+"""sd-feed-engine V9.5.21 提示词一键防穿帮清洗器（--autofix）
 
 功能：
 1. 自动清理【画幅风格】【STYLE】【场景资产】【核心人物】【PERFORMANCE】【时间轴分镜】【音效】前中段误写的「无文字水印/无字幕/无乱码/针对性禁项/严禁…」等禁项，并全部归拢到文末【强制禁止项】；
@@ -140,7 +140,7 @@ def self_test():
 def main():
     if "--self-test" in sys.argv:
         return self_test()
-    p = argparse.ArgumentParser(description="sd-feed-engine V9.0.0 提示词一键防穿帮清洗器")
+    p = argparse.ArgumentParser(description="sd-feed-engine V9.5.21 提示词一键防穿帮清洗器")
     p.add_argument("feed_md", help="待清洗投喂稿 .md")
     p.add_argument("-o", "--out", default=None, help="输出路径（不传则覆盖原文件）")
     args = p.parse_args()

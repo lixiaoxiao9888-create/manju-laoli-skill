@@ -136,10 +136,33 @@ def print_init_checklist(mode="full", director=None, delivery=None):
 #   只有在主稿显式声明"资产已另册"时才免核 CT2——否则"另册"和"根本没写"在文字上无法区分。
 ASSET_ELSEWHERE_RE = re.compile(
     r"资产另册|资产提示词见|资产提示词分|人物立绘提示词|场景提示词\.md|人物与场景提示词")
+# ★F05 补漏：声明「资产另册：<文件名>」时必须核查该文件真实存在，防止写一行假另册名豁免全部 CT2
+ASSET_ELSEWHERE_FILE_RE = re.compile(
+    r"(?:资产另册|资产提示词见|资产提示词分|人物立绘提示词|场景提示词)[：:]\s*([^\s|，,（）()「」《》]+)")
 
 
-def _asset_elsewhere(text):
-    return bool(ASSET_ELSEWHERE_RE.search(text or ""))
+def _asset_elsewhere(text, base_dir=None):
+    """是否已把资产拆到另册。给出 base_dir 时，声明了具体文件名就必须真实存在才认。"""
+    if not ASSET_ELSEWHERE_RE.search(text or ""):
+        return False
+    if not base_dir:
+        return True  # 无目录上下文（纯文本/单测）沿用旧口径
+    refs = [x.strip().strip("`") for x in ASSET_ELSEWHERE_FILE_RE.findall(text or "") if x.strip()]
+    if not refs:
+        return True  # 泛化描述（未指定文件名），维持旧口径
+    base_real = os.path.realpath(base_dir)
+    for cand in refs:
+        if os.path.isabs(cand):
+            continue
+        cand_real = os.path.realpath(os.path.join(base_real, cand))
+        try:
+            if os.path.commonpath([base_real, cand_real]) != base_real:
+                continue  # 越界路径不认
+        except ValueError:
+            continue
+        if os.path.isfile(cand_real):
+            return True
+    return False
 
 
 def _audit_p0a_locks(text, mode="full", base_dir=None):
@@ -162,6 +185,15 @@ def _audit_p0a_locks(text, mode="full", base_dir=None):
 
     ledger_text = text or ""
     if "<!-- LOCK-LEDGER:BEGIN -->" not in ledger_text:
+        # ★F05 补漏：主档未抄台账但同目录有单一事实源 00_立项包.md 时自动读入核销，
+        #   既坚持「无台账不放行」，又不必把锁表抄两份造成口径漂移。
+        if base_dir:
+            _p0_cand = os.path.realpath(os.path.join(os.path.realpath(base_dir), "00_立项包.md"))
+            if os.path.isfile(_p0_cand):
+                try:
+                    ledger_text += "\n" + open(_p0_cand, encoding="utf-8").read()
+                except Exception:
+                    pass
         ref = re.search(r"锁台账见[:：]\s*([^\s|，,（）()」]+)", ledger_text)
         if ref and base_dir:
             cand_raw = ref.group(1)
@@ -219,7 +251,7 @@ def _extract_lock_value(text, aliases):
     return ""
 
 
-def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=None):
+def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=None, strict_p0a=False):
     """仅检查结构指纹；不证明内容正确、逐项完整或语义核销。"""
     if delivery not in (None, "full-project", "agent-bundle", "feed-only"):
         raise ValueError(f"未知交付范围：{delivery}")
@@ -253,7 +285,9 @@ def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=Non
     # ★ 2026-11-25 补实现：CT1-P0A 原为「幽灵项」——契约表第 1 条声明 P0A 前置五道锁基准表，
     #   但全文件只有声明、没有一行实现代码，于是「执行者自己写一张锁表就 PASS」。
     #   用户连续三次追责「强制锁未弹卡、按默认值代填」的根因即在于此。现改由 check_locks.py 硬核销。
-    _p0a_p, _p0a_i, _p0a_w = _audit_p0a_locks(text, mode, base_dir)
+    # ★F05 补漏：CLI 自动识别精简交付（strict_p0a）时按 full 口径硬核销 CT1-P0A，
+    #   不允许 board-lite 降级告警把「无锁台账」放成 WARN 绕过。
+    _p0a_p, _p0a_i, _p0a_w = _audit_p0a_locks(text, "full" if strict_p0a else mode, base_dir)
     passed.extend(_p0a_p)
     issues.extend(_p0a_i)
     warns.extend(_p0a_w)
@@ -323,12 +357,12 @@ def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=Non
       )
       has_scn_single = (
           ("正常单场景" in _tn or "单场景图" in _tn or "实拍空镜" in _tn or "场景母版" in _tn or "无人空镜基准图" in _tn)
-          and ("16:9" in _tn)
+          and ("16:9" in _tn or "21:9" in _tn)
           and ("空镜" in _tn or "无人" in _tn or "实拍" in _tn)
       )
       has_scn_fused = (
           ("融合图" in _tn or "等轴测彩棋" in _tn or "彩棋单图" in _tn or "实景45°等轴测" in _tn)
-          and ("16:9" in _tn)
+          and ("16:9" in _tn or "21:9" in _tn)
       )
 
       if _is_scn_single_lock:
@@ -479,12 +513,22 @@ def audit_markdown(text, mode="auto", director=None, delivery=None, base_dir=Non
     # 精简交付只核对其承诺范围，不要求 P0/P1/P3/P5 全项目档案。
     if delivery in ("feed-only", "agent-bundle"):
         prefixes = ("CT5-", "CT6-WIR")   # CT5- 前缀已含 CT5-P4F 与 CT5-P45
+        # V9.5.21: 若文档含锁台账声明或存在同目录 00_立项包.md，则严审 CT1-P0A（防止伪造/代填锁值借精简模式逃检）
+        _has_ledger_or_p0 = (
+            "LOCK-LEDGER" in text
+            or "锁台账" in text
+            or (base_dir and os.path.isfile(os.path.join(os.path.abspath(base_dir), "00_立项包.md")))
+        )
+        if _has_ledger_or_p0 or strict_p0a:
+            prefixes += ("CT1-P0A",)
         if delivery == "agent-bundle":
             prefixes += ("CT2-", "CT3-")
-        elif not _asset_elsewhere(text):
-            # ★P2：投喂单元的正文按 SKILL L141 必须含资产提示词；未声明"资产另册"就照核 CT2。
+        elif not _asset_elsewhere(text, base_dir):
+            # ★P2：投喂单元的正文按 SKILL L141 必须含资产提示词；未声明"资产另册"（或声明的另册文件不存在）就照核 CT2。
             #   旧行为把 CT2 一并过滤 → 「只交投喂稿」永远 PASS（2026-10-22 实测漏出资产层）。
             prefixes += ("CT2-",)
+            if base_dir and ASSET_ELSEWHERE_RE.search(text or "") and not _asset_elsewhere(text, base_dir):
+                issues.append("CT2-SIDE 声明的「资产另册」文件在项目目录中不存在——假另册不得豁免 CT2 资产核销")
         issues = [item for item in issues if item.startswith(prefixes)]
         warns = [item for item in warns if item.startswith(prefixes)]
         passed = [item for item in passed if item.startswith(prefixes)]
@@ -566,25 +610,29 @@ def main():
     with open(args.file, "r", encoding="utf-8") as f:
         txt = f.read()
 
-    # ★审计补丁P1/V9.0.0：CLI 自动识别「投喂单元」与「干净交付主档（agent-bundle）」
+    # ★审计补丁P1/V9.5.21：CLI 自动识别「投喂单元」与「干净交付主档（agent-bundle）」
     #   1) 剔除「资产另册：...」声明行后再检测正文中是否真含资产模板段，防止「资产另册：03_资产提示词.md」误触发 full-project；
     #   2) 若稿件按 C·补 规范只含「资产提示词 + 投喂提示词」而不含内部工作档案（世界锚卡/情绪锚点表/表演主档案），
     #      自动按 agent-bundle 核销，避免与「内部档案不进交付主档」规则互相打架。
     _txt_no_sidecar = re.sub(r"(?m)^.*资产另册[：:].*$", "", txt)
+    _auto_delivery = False
     if args.delivery is None and (txt.count("【画幅风格】") >= 1):
         _has_asset_sec = bool(re.search(
             r"资产提示词|角色四格板|八格拼版|场景母版|单场景图|五宫格提示词|九宫格提示词", _txt_no_sidecar))
         _has_internal_sec = bool(re.search(r"世界锚卡|人物锚卡|情绪锚点表|角色表演主档案", _txt_no_sidecar))
         if not _has_asset_sec:
             args.delivery = "feed-only"
-            print("[i] 识别为「投喂单元」（≥1 组七段式、正文无资产模板段）→ 按 feed-only 核销（核 CT5-/CT6-WIR；"
-                  "已写「资产另册」自动豁免 CT2）；要做全项目核销请显式加 --delivery full-project")
+            _auto_delivery = True
+            print("[i] 识别为「投喂单元」（≥1 组七段式、正文无资产模板段）→ 按 feed-only 核销（核 CT5-/CT6-WIR/CT1-P0A；"
+                  "仅在「资产另册」文件真实存在时豁免 CT2）；要做全项目核销请显式加 --delivery full-project")
         elif not _has_internal_sec:
             args.delivery = "agent-bundle"
-            print("[i] 识别为「标准交付主档（资产+投喂，不含内部工作档案）」→ 按 agent-bundle 核销（核 CT2/CT5/CT6-WIR）；"
+            _auto_delivery = True
+            print("[i] 识别为「标准交付主档（资产+投喂，不含内部工作档案）」→ 按 agent-bundle 核销（核 CT1-P0A/CT2/CT5/CT6-WIR）；"
                   "要做全项目内部档案核销请显式加 --delivery full-project")
     issues, warns, passed = audit_markdown(txt, mode=args.mode, director=args.director, delivery=args.delivery,
-                                           base_dir=os.path.dirname(os.path.abspath(args.file)))
+                                           base_dir=os.path.dirname(os.path.abspath(args.file)),
+                                           strict_p0a=_auto_delivery)
     print(f"=== 📋 全流程交付契约核销报告 ({os.path.basename(args.file)} | mode={args.mode}) ===")
     for p in passed:
         print(f"  [PASS] {p}")

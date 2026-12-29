@@ -1,5 +1,5 @@
 # 情绪 → AU 配方库（七大基本情绪 + 复杂微表情）
-> ℹ️ **V9.0.0 归属声明**：本文件归属表演词库/专项细则层，**总控表演调度唯一权威见 `short-drama-director/references/acting-direction.md`**。
+> ℹ️ **V9.5.21 归属声明**：本文件归属表演词库/专项细则层，**总控表演调度唯一权威见 `short-drama-director/references/acting-direction.md`**。
 
 
 > 每条按「眉区 / 眼区 / 颧颊 / 嘴·下颌」拆解，给出默认强度与时序，并配**可直接投喂的中文画面词**。

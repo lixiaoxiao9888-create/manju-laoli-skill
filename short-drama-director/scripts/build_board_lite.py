@@ -283,7 +283,7 @@ def parse_md(md_text: str) -> dict:
             section = m_sec.group(1).strip()
             seg, ap, sub_head = None, None, ""
             data["_head"] = None            # 表头映射不跨章节
-            if re.match(r"^【?投喂单元", section) or re.match(r"^段\s*\d", section):
+            if re.match(r"^(?:【?投喂单元|段\s*\d|第\s*\d+\s*段|U\d+\b|SEG[-_]?\d+\b)", section, re.I):
                 seg = {"no": len(data["segments"]) + 1, "name": section,
                        "raw": "", "shots": [], "fields": {}, "warnings": []}
                 data["segments"].append(seg)
@@ -298,8 +298,7 @@ def parse_md(md_text: str) -> dict:
             sub_head = m_sub.group(1).strip()
             z_sec = zone_of(section)
             # 段标题宽容：`### 段1` / `### U01 · …` / `### 第1段` 都认
-            if re.match(r"^段\s*\d", sub_head) or re.match(r"^U\d+\b", sub_head) \
-               or re.match(r"^第\s*\d+\s*段", sub_head):
+            if re.match(r"^(?:【?投喂单元|段\s*\d|第\s*\d+\s*段|U\d+\b|SEG[-_]?\d+\b)", sub_head, re.I):
                 seg = {"no": len(data["segments"]) + 1, "name": sub_head,
                        "raw": "", "shots": [], "fields": {}, "warnings": []}
                 data["segments"].append(seg)
@@ -448,8 +447,10 @@ def parse_md(md_text: str) -> dict:
         _fb = fence_of(_chunk_body)
         if _fb:
             return _fb
-        # 无 ```text 围栏容忍（v9.0.0-20261221 修）：七段式栏位命中 ≥4 视为投喂原文
-        if sum(1 for _col in FEED_COLUMNS if _col in _chunk_body) >= 4:
+        # 无 ```text 围栏容忍（v9.5.21-20261221 + v9.5.21 增强）：七段式栏位命中 ≥4 或含站位+时码镜行即视为投喂原文
+        if sum(1 for _col in FEED_COLUMNS if _col in _chunk_body) >= 4 or (
+            "【站位" in _chunk_body and re.search(r"\d{1,2}:\d{2}|\d+\s*[-–—~至到]\s*\d+\s*[s秒]", _chunk_body)
+        ):
             return _chunk_body.strip()
         return ""
 
@@ -508,6 +509,17 @@ def parse_md(md_text: str) -> dict:
     for a in data.get("assets", []):
         if a.get("code"):
             a["code"] = str(a["code"]).strip().lstrip("@")
+    # ★V9.5.23 资产卡片按规范编码去重（防主档+另册拼接重复卡）
+    _seen_ac = set()
+    _uniq_assets = []
+    for _a in data.get("assets", []):
+        _k = str(_a.get("code") or "").strip().lstrip("@").upper()
+        if _k and _k in _seen_ac:
+            continue
+        if _k:
+            _seen_ac.add(_k)
+        _uniq_assets.append(_a)
+    data["assets"] = _uniq_assets
     for ap in data.get("asset_prompts", []):
         if ap.get("code"):
             ap["code"] = str(ap["code"]).strip().lstrip("@")

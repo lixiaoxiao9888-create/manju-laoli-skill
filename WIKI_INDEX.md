@@ -1,6 +1,6 @@
 # 漫剧老李 AIGC 全流程 Skill · LLM Wiki 检索总图（`WIKI_INDEX.md`）
 
-> **使用方式（Karpathy LLM Wiki 检索协议）**：本包共收录 **138** 份活跃规则词条。Agent 执行任务时**严禁首轮全量通读全部文件**——请先用 3 秒扫描本索引，或运行 `python3 short-drama-director/scripts/wiki_engine.py --query "<关键词>"` 精准命中 **3–5 份**目标词条后按需打开阅读。
+> **使用方式（Karpathy LLM Wiki 检索协议）**：本包共收录 **139** 份活跃规则词条。Agent 执行任务时**严禁首轮全量通读全部文件**——请先用 3 秒扫描本索引，或运行 `python3 short-drama-director/scripts/wiki_engine.py --query "<关键词>"` 精准命中 **3–5 份**目标词条后按需打开阅读。
 
 ## 一、高频实操场景直达地图（Scenario Jump Map）
 
@@ -30,7 +30,7 @@
 | `sd-decision-engine/references/context-mapping.md` | 情境映射库（Context Mapping · E01~E15 + 80/15/5 权重） | 定位与边界 / 80/15/5 权重机制（核心） / 基础情境速查表（12 个 ID） | `camera-specs-15rules.md`, `emotion-anchor-table.md`, `forbidden-zone-whitelist.md` |
 | `sd-decision-engine/references/emotion-anchor-table.md` | 情绪锚点表（Emotion Anchor Table · 6 列标准格式） | 这是什么 / 解决什么问题 / 标准格式（6 列） / 硬约束（违反即重做） | `context-mapping.md`, `emotion-beat-curve.md` |
 | `sd-decision-engine/references/forbidden-zone-whitelist.md` | 构图雷区白名单库（Forbidden Zone · A/B 双态系统） | 两类雷区的本质区别 / A 类 · 艺术性雷区（7 条 · 可解锁） / B 类 · 工程性雷区（7 条 · 永不解锁） | `prompt-feeding-checklist.md` |
-| `sd-feed-engine/SKILL.md` | sd-feed-engine · 投喂引擎（交付层 · 最后一道关） | 角色定位 / 与总控的关系（套装契约） / 术语口径（最高优先级） | `asset-delivery-modes.md`, `asset-mapping-and-rules.md`, `director-param-library.md` |
+| `sd-feed-engine/SKILL.md` | sd-feed-engine · 投喂引擎（交付层 · 最后一道关） | 角色定位 / ★ 三维镜头物理 4 公理（P3→P4 源头统一 / 与总控的关系（套装契约） | `asset-delivery-modes.md`, `asset-mapping-and-rules.md`, `director-param-library.md` |
 | `sd-qc-engine/SKILL.md` | sd-qc-engine · 成片质检与连续性管理专精引擎 | 角色定位 / 与总控的关系（权威边界，必读） / 触发与路由 | `asset-delivery-modes.md`, `continuity-ledger.md`, `editing-transition-gate.md` |
 | `sd-real-engine/SKILL.md` | sd-real-engine · 真人写实打斗专精引擎 | 角色定位 / 与总控 short-drama-director / 触发与调用时机 | `blocking-direction.md`, `camera-action-specs.md`, `combat-intensity-guardrails.md` |
 | `sd-recon-engine/SKILL.md` | sd-recon-engine · 素材采风与对标情报引擎（〇·1 素材来源锁 · 轻量版） | 角色定位 / 与总控和套装的关系 / 触发词与进入 | `intel-card.md`, `recon-evidence.md`, `source-ladder.md` |
@@ -40,10 +40,10 @@
 | `sd-script-engine/SKILL.md` | sd-script-engine · 剧本创作与小说改编引擎 | 角色定位 / 与总控和套装的关系 / 触发词与进入 | `dialogue-naturalization.md`, `episode-planning.md`, `external-script-polish.md` |
 | `sd-storyboard-engine/SKILL.md` | sd-storyboard-engine · 分镜引擎（短剧视感版） | 角色定位 / 与总控的关系（套装契约） / 术语口径 | `blocking-direction.md`, `crowd-behavior-direction.md`, `duration-and-pacing-law.md` |
 | `sd-xuanhuan-engine/SKILL.md` | sd-xuanhuan-engine · 玄幻仙侠打戏专精引擎 | 角色定位 / 与总控 short-drama-director / 触发与调用时机 | `arsenal-moves-library.md`, `arsenal-parameter-library.md`, `blocking-direction.md` |
-| `short-drama-director/SKILL.md` | 漫剧老李 AIGC 全流程 Skill · V9.0.0 正式版（四层纵深架构 · 全平… | ★ 使用入口（先读这条 · 用户视角） / 任务前置强制锁定：市场合规轨 / 〇·1·素材来 / 系统架构与专业规则库索引 | `3.md`, `acting-direction.md`, `agent-platform-adapters.md` |
+| `short-drama-director/SKILL.md` | 漫剧老李 AIGC 全流程 Skill · V9.5.25 正式版（四层纵深架构 · 全平台… | 🔥 出稿前 9 条烧钱 P0 硬红线（任一触发即 / ★ 使用入口（先读这条 · 用户视角） / ·补、 快速加载与宿主预算路由（省上下文 · 零 | `3.md`, `acting-direction.md`, `agent-platform-adapters.md` |
 | `short-drama-director/references/agent-platform-adapters.md` | 多平台 Agent 架构与国产工作流适配规范 (Multi-Agent Platform Ad… | 平台差异与核心适配机制 / 平台专属适配规范 / 全平台通用指令路由一览 | `aspect-ratio-adaptation.md` |
 | `short-drama-director/references/asset-first-pipeline.md` | AI 短剧全流程 Asset-First 六阶段生产管线 (Asset-First Pipel… | 核心原则（铁律） / 六阶段总览 / P2 数字资产包执行细则 | `agent-platform-adapters.md`, `aspect-ratio-adaptation.md`, `asset-delivery-modes.md` |
-| `short-drama-director/references/master-handbook.md` | 漫剧老李 AIGC 全流程导演手册（V9.0.0 · 总控精简下沉权威） | ★ 使用入口（先读这条 · 用户视角） / 任务前置强制锁定：三组 8 项必选锁（市场合规  / 系统架构与专业规则库索引 | `3.md`, `acting-direction.md`, `agent-platform-adapters.md` |
+| `short-drama-director/references/master-handbook.md` | 漫剧老李 AIGC 全流程导演手册（V9.5.25 · 总控精简下沉权威） | 核心工业法则全集（法则 1~28） | `aspect-ratio-adaptation.md`, `asset-delivery-modes.md`, `asset-first-pipeline.md` |
 | `short-drama-director/references/platform-safety-compliance-guide.md` | AI 视频平台安全风控规避与物理合规转译指南 (Platform Safety Complia… | 风控敏感词与合规安全转译字典 / ★ 广电 16 号令与 12.1 微短剧专项治理 | — |
 | `short-drama-director/references/production-ledger-handbook.md` | 《剧组资产图册》与工业化台账总控规范 (Production Ledger Handbook) | 资产图册核心架构（Markdown 标准结构） / 六大资产标准化编码规范 / 指令交互与输出流程 | `asset-delivery-modes.md`, `asset-first-pipeline.md`, `asset-spatial-ledger.md` |
 | `short-drama-director/references/style-bible/director-param-library.md` | 影调美术卡参数库 · 24 张全量参数源（I 画风锁 · 7 视觉槽位 + 禁项） | 张影调美术卡全量参数表 | `style-prefix-blocks.md` |
@@ -63,7 +63,7 @@
 | `sd-script-engine/references/episode-planning.md` | 观众留存分集规划 | 岗位定位与边界 / 模式门禁与上游门禁 / 九遍策划流程 | `segment-splicing.md`, `six-stage-pipeline.md`, `story-bible-and-ip.md` |
 | `sd-script-engine/references/external-script-polish.md` | 外部剧本润色层（EXTERNALSCRIPTPOLISH · 剧本适配前置环节） | 这一层为什么必须存在（结构性断链） / 触发条件（何时必须走润色层） / 润色边界（硬约束 · 不可越权） | `episode-planning.md`, `six-stage-pipeline.md` |
 | `sd-script-engine/references/roundtable-review.md` | 五席圆桌审核制与叙事连续性 | 1 核心结果 / 2 门禁与输入 / 3 固定五席 | `dialogue-doctor-7d.md`, `six-stage-pipeline.md` |
-| `sd-script-engine/references/shootability-and-pacing-v51.md` | 剧本视听可拍性门禁与爆款节奏升级（V9.0.0 · 融合 short-drama-facto… | 剧本视听可拍性四门禁（E37~E40 · 进分镜 / 爆款开局与长剧防注水骨架 / 长剧防崩与「优化 ≠ 改编」路径消歧 | `rolling-state.md` |
+| `sd-script-engine/references/shootability-and-pacing-v51.md` | 剧本视听可拍性门禁与爆款节奏升级（V9.5.25 · 融合 short-drama-factor… | 剧本视听可拍性四门禁（E37~E40 · 进分镜 / 爆款开局与长剧防注水骨架 / 长剧防崩与「优化 ≠ 改编」路径消歧 | `rolling-state.md` |
 | `sd-script-engine/references/six-stage-pipeline.md` | 六阶段编剧链总流程 | 六阶段总览 / 两种制作模式 / 阶段①来源登记（摘要） | `dialogue-naturalization.md`, `episode-planning.md`, `roundtable-review.md` |
 | `sd-script-engine/references/source-registration.md` | 来源登记与源头处理 | 来源登记 / 源头人物挖掘：全篇角色证据扫描 / 源本改编与裁剪：原作主导改编与删减审计 | — |
 | `sd-script-engine/references/story-bible-and-ip.md` | IP 与角色开发 · 全剧开发圣经 | 1 门禁与输入 / 2 开发顺序 / 3 项目承诺卡 | `dialogue-naturalization.md`, `episode-planning.md`, `machine-check-manual.md` |
@@ -73,15 +73,16 @@
 | `short-drama-director/references/screenplay-gate-engine.md` | 工业级五阶门控剧本引擎与去 AI 机械感视听法则 (Screenplay Gate Engin… | 工业五阶门控开发流水线 (5-Stage Gat / 去 AI 机械感三大法则 (Natural Sc | — |
 | `short-drama-director/references/vo-os-weaving.md` | 旁白（VO）与内心独白（OS）视听编织规范 (Voice-Over & Off-Screen … | 三大编织纪律 / 七段式投喂写法（格式权威 · 对齐 model- / 使用时机与禁令 | `facs-micro-expression.md`, `model-adapters.md`, `production-ledger-handbook.md` |
 
-### 03 · 资产图与场景三选一（10 篇）
+### 03 · 资产图与场景三选一（11 篇）
 
 | 词条路径 | 标题摘要 | 核心章节 / 触发点 | 关联词条 |
 |---|---|---|---|
-| `sd-asset-engine/references/character-diversity-engine.md` | 角色多元化设计引擎（Character Diversity & Anti-Cloning En… | 为什么会跑出「千人一面」？（三大根因与反制原则） / 禁用均值套话黑名单（严禁单独出现，必须替换为具体 / 面容·发型·服装三维差异化词库（抽屉式选配，禁止 | `character-lineage-and-sheets.md` |
-| `sd-asset-engine/references/character-portrait-templates.md` | 人物立绘提示词模板（写实 / 3D / 2D 三风格） | 使用说明（硬性规则） / 共用骨架 / 〔角色名〕角色设定表（资产图编号：图〔N〕） | `asset-spatial-ledger.md`, `character-diversity-engine.md`, `character-lineage-and-sheets.md` |
+| `sd-asset-engine/references/character-aesthetic-styling-engine.md` | 高格调角色美学与配色造型引擎（Character Aesthetic & Couture St… | 主角 vs 配角「美学双轨分流」（严禁一刀切把主 / 影棚背景与电影级三点柔光升级（彻底告别死白平光证 / 高格调低饱和配色与材质对撞库（禁「黑西装/大红裙 | `character-diversity-engine.md` |
+| `sd-asset-engine/references/character-diversity-engine.md` | 角色多元化设计引擎（Character Diversity & Anti-Cloning En… | 为什么会跑出「千人一面」？（三大根因与反制原则） / 禁用均值套话黑名单（严禁单独出现，必须替换为具体 / 面容·发型·服装三维差异化词库（抽屉式选配，禁止 | `character-aesthetic-styling-engine.md`, `character-lineage-and-sheets.md` |
+| `sd-asset-engine/references/character-portrait-templates.md` | 人物立绘提示词模板（写实 / 3D / 2D 三风格） | 使用说明（硬性规则） / 共用骨架 / 〔角色名〕角色设定表（资产图编号：图〔N〕） | `asset-spatial-ledger.md`, `character-aesthetic-styling-engine.md`, `character-diversity-engine.md` |
 | `sd-asset-engine/references/continuity-and-crowd.md` | 资产连续性与群像体系（Continuity & Crowd · 场景 / 道具 / 群像资产 … | 为什么需要这份文件 / 场景空间连续性（防穿帮） / 道具单实例锁（★ 高频出错点） | `aspect-ratio-adaptation.md`, `asset-first-pipeline.md`, `asset-mapping-and-rules.md` |
 | `sd-asset-engine/references/prop-template.md` | 关键道具提示词模板 | 使用说明 / 模板正文 / 〔道具名〕道具设定图 | `three-list-extraction.md` |
-| `sd-asset-engine/references/scene-grid-template.md` | 五宫格场景拼接图提示词模板（V9.0.0 · 回归 经典「左 2/3 室内无剖面高角全景 +… | 场景锚点坐标系（Scene Anchor Coo / 使用说明 / 五宫格摄影机矩阵（左 2/3 鸟瞰 + 右 1/ | `asset-spatial-ledger.md`, `color-card-and-image-models.md` |
+| `sd-asset-engine/references/scene-grid-template.md` | 五宫格场景拼接图提示词模板（V9.5.25 · 回归 经典「左 2/3 室内无剖面高角全景 + … | 场景锚点坐标系（Scene Anchor Coo / 使用说明 / 五宫格摄影机矩阵（左 2/3 鸟瞰 + 右 1/ | `asset-spatial-ledger.md`, `color-card-and-image-models.md` |
 | `sd-asset-engine/references/three-list-extraction.md` | 三清单提取法（角色外观 / 道具设计清单 / 场景设计清单） | 角色定位 / 核心原则 / 输出结构总览 | `character-portrait-templates.md`, `prop-template.md`, `scene-grid-template.md` |
 | `sd-xuanhuan-engine/references/character-scene-presets.md` | 08 · 角色设定、武学绑定与场景风格预设库 (Character & Scene Prese… | 九大经典打戏角色资产卡与武学绑定 / 二十大经典打戏场景参考库 / 五大核心视觉风格全局声明模版 | — |
 | `short-drama-director/references/asset-delivery-modes.md` | 素材存在形态与素材接线单（Asset Delivery Modes & Wiring Shee… | 一句话定位（先读这段） / 三种存在形态（M0 / M1 / M2） / 门禁分级生效（覆盖 asset-first-pi | `asset-first-pipeline.md`, `asset-mapping-and-rules.md`, `asset-spatial-ledger.md` |
@@ -111,7 +112,7 @@
 | `short-drama-director/references/facs-micro-expression.md` | FACS 微表情引擎：情绪 = 可测量的面部肌肉动作 (FACS Micro-Expressi… | 触发分级（FACS 是增强模块，不是所有任务的固 / 五步工作流 / 必记铁律（高频翻车点） | `acting-direction.md`, `asset-first-pipeline.md`, `asset-spatial-ledger.md` |
 | `short-drama-director/references/storyboard-board-lite.md` | 轻量离线分镜看板（Storyboard Board Lite） | 四条轻量铁律（K-lite 1~4） / 用法 / 输入 md 契约（章节名与 6.8.3 对齐，存 | `asset-spatial-ledger.md`, `character-portrait-templates.md`, `model-adapters.md` |
 | `short-drama-director/references/wenxi-micro-expression.md` | 文戏情绪六阶段生理递进与对白保护 (Wenxi Drama & Micro-Expressio… | 情绪六阶段生理递进 / 对白时间预算与保护机制 / 表演/舞蹈逐拍分解语法（吸收 · 表演域扩边界） | `acting-direction.md`, `facs-micro-expression.md`, `seedance-render-engine.md` |
-| `short-drama-director/references/wenxi-wuxi-storyboard-logic.md` | 文武三轨分镜逻辑与电影级调度纯骨架规范（V9.0.0 · 通用全题材实拍封板） | 文武三轨独立时钟（先判轨道，再定镜数与单镜时长） / 空间物理隔离与「双人同框防站桩」五条实拍硬律（★ / 45° 斜角过肩纵深 + 5–8 人多人/群像四 | `spatial-blocking-ironlaws.md` |
+| `short-drama-director/references/wenxi-wuxi-storyboard-logic.md` | 文武三轨分镜逻辑与电影级调度纯骨架规范（V9.5.25 · 通用全题材实拍封板） | 文武三轨独立时钟（先判轨道，再定镜数与单镜时长） / 空间物理隔离与「双人同框防站桩」五条实拍硬律（★ / 45° 斜角过肩纵深 + 5–8 人多人/群像四 | `spatial-blocking-ironlaws.md` |
 
 ### 05 · 打斗 T1–T5 与动作运镜（32 篇）
 
@@ -139,7 +140,7 @@
 | `sd-real-engine/references/multi-opponent-rules.md` | 小规模多点战斗调度 (Multi-Opponent Choreography) · ★多人战斗… | 适用边界与人数上限（硬约束） / 主角唯一锚点法则（★核心，违者 P0） / 多轴管理（替代 1v1 的单轴锁定） | `camera-action-specs.md`, `r1-combat-core.md`, `render-adapters.md` |
 | `sd-real-engine/references/r1-combat-core.md` | R1 打斗核心法则 (R1 Combat Core) · ★权威总控 | R1 写实克制档定位 / R1 完播潜力评分（启发式自检） / 单场战斗节拍弧（防平推） | `camera-action-specs.md`, `impact-physics.md`, `kinetic-chain-11.md` |
 | `sd-real-engine/references/real-fight-techniques.md` | 真实格斗招式库 (Real Fight Techniques) · ★权威总控 | 现代搏击体系（都市/警匪/写实格斗首选） / 传统国术体系（民国武行/动作片首选） / 兵器体系（犯罪片武器戏） | `defense-evasion-rules.md`, `impact-physics.md`, `martial-styles-extended.md` |
-| `sd-real-engine/references/render-adapters.md` | Seedance 2.6 / 2.5 / 2.0 投喂封装 (Render Adapters) · 打戏侧… | 时长预算协议 / 版本语法对照（投喂前核对） / 七段式主格式（唯一权威定义） | `camera-action-specs.md`, `impact-physics.md`, `kinetic-chain-11.md` |
+| `sd-real-engine/references/render-adapters.md` | Seedance 2.6 / 2.5 / 2.0 投喂封装 (Render Adapters)… | 时长预算协议 / 版本语法对照（投喂前核对） / 七段式主格式（唯一权威定义） | `camera-action-specs.md`, `impact-physics.md`, `kinetic-chain-11.md` |
 | `sd-real-engine/references/technique-combo-library.md` | 技法合规库 (Technique & Combo Library) | R1 转译门（本库专用，先读） / 角色技法分层分配（主战/破招/终结） / 四类高价值打戏技法范式（R1 通用） | `impact-physics.md`, `kinetic-chain-11.md`, `martial-styles-extended.md` |
 | `sd-xuanhuan-engine/references/arsenal-moves-library.md` | 06 · 法武合一招式与神通总库 (Martial & Magic Complete Arse… | 零、 杀人技 11 环动作动力链 (Lethal / 经典拳法与打击武学 / 关节锁定与投摔绝技 | — |
 | `sd-xuanhuan-engine/references/arsenal-parameter-library.md` | 07 · 招式全量物理参数库与 Seedance 双档转换引擎 (Arsenal Parame… | Seedance 双档提示词转译引擎 (2.0  / 双轨制判定逻辑与参数替换规则 / 剑法招式库（10招 · 双轨制超详细执行级参数） | — |
@@ -160,7 +161,7 @@
 | `short-drama-director/references/cross-segment-spatial-handoff.md` | P4·补、跨段空间交接卡（Cross-Segment Spatial Handoff）· ★ … | 病灶：旧规则管的是「逐段自洽」，缺的是「跨段坐标 / 《跨段空间交接卡》格式（每段【站位声明】末尾追加 / 轴线交接锁（与交接卡配套） | `asset-spatial-ledger.md`, `blocking-direction.md`, `quality-gate-review.md` |
 | `short-drama-director/references/crowd-behavior-direction.md` | 群像行为调度（Crowd Behavior Direction · ★权威） | 为什么需要这份文件（缺口由来 · 三条病根全部核 / 总纲 / 第一层闸门：本段要不要群像（A / B / C） | `acting-direction.md`, `blocking-direction.md`, `continuity-and-crowd.md` |
 | `short-drama-director/references/segment-splicing.md` | 段缝衔接与空镜过渡规程 · 段内衔接（Segment Splicing & Linkage ·… | 病根：模型每段零记忆 / 尾帧锚定法（粉丝实测反馈并入） / 段缝末态继承（核心规程 · 由「双保险」改为「单 | `camera-transitions-6types.md`, `creative-transition-library.md`, `quality-gate-review.md` |
-| `short-drama-director/references/spatial-blocking-ironlaws.md` | 「站位 × 机位调度 × 构图 × 视线」四位一体铁律（V9.0.0 全画幅通用吸收版） | 资产绑定与语义净化 / 动态机位调度与四重推导法 / 「镜头 × 视线」二元统一模型 | `blocking-direction.md`, `segment-splicing.md` |
+| `short-drama-director/references/spatial-blocking-ironlaws.md` | 「站位 × 机位调度 × 构图 × 视线」四位一体铁律（V9.5.25 全画幅通用吸收版） | 资产绑定与语义净化 / 动态机位调度与四重推导法 / 「镜头 × 视线」二元统一模型 | `blocking-direction.md`, `segment-splicing.md` |
 | `short-drama-director/references/spatial-reference-system-V3.md` | 空间参考系统 V3（历史版 · 索引说明页） | 何时才需要本系统 / 与现行规则的关系（防走错路 · 分两层） | `asset-spatial-ledger.md`, `blocking-direction.md`, `model-adapters.md` |
 | `short-drama-director/references/spatial-topview-camera.md` | 空间顶视图与机位调度图规范 (Spatial Top-View & Camera Blocki… | 空间四图合一网格架构（2x2 布局） / 机位命名与调度三铁律 / 输出指令规范 | `blocking-direction.md`, `segment-splicing.md` |
 
@@ -174,9 +175,9 @@
 | `sd-feed-engine/references/segment-continuity-strategy.md` | 多段衔接策略（Segment Continuity Strategy）— 已收归总控 | — | `blocking-direction.md`, `segment-splicing.md` |
 | `short-drama-director/references/comfyui-canvas-automation.md` | 闭源模型与 Canvas 工作流自动化对接引擎 (Cloud Models & Canvas … | 闭源云端模型三层对接架构 / Canvas / 云端 API 批量调度模版 ( / 平台生成批次与资产前置预估规范 | `aspect-ratio-adaptation.md` |
 | `short-drama-director/references/lighting-and-antifake.md` | 真实光线物理引擎与日景防冷光规范 (Lighting & Anti-Fake) | 真实光线物理来源铁律 / 日景防冷光防御机制 (Daylight Cold / 三点布光与光型体系（Lighting Geome | `character-portrait-templates.md`, `combat-iron-laws.md`, `scene-space-adaptation.md` |
-| `short-drama-director/references/model-adapters.md` | 闭源视频模型适配层规范 (Seedance 2.6 / 2.5 / 2.0) | 任务前置强制锁定：A·模型版本 / B·画幅（最 / Seedance 2.5 专属适配与核心特性 / 各主流模型特性对照表 | `3.md`, `aspect-ratio-adaptation.md`, `asset-delivery-modes.md` |
+| `short-drama-director/references/model-adapters.md` | 闭源视频模型适配层规范 (Seedance 2.6 / 2.5 / 2.0) | 任务前置强制锁定：A·模型版本 / B·画幅（最 / ·五、 Seedance 2.6 专属适配与镜头 / Seedance 2.5 专属适配与核心特性 | `3.md`, `aspect-ratio-adaptation.md`, `asset-delivery-modes.md` |
 | `short-drama-director/references/prompt-feeding-checklist.md` | 投喂提示词生成 · 必查清单 (Prompt Feeding Checklist) | 执行铁律 / ·补、 融合规则生成前必查（并入 · 外部包规则 / ·补2、 六维审计生成前必查（逐段稿与运镜执行载 | `01.md`, `acting-direction.md`, `aspect-ratio-adaptation.md` |
-| `short-drama-director/references/seedance-render-engine.md` | 视频模型三层解耦、双画幅渲染与时长预算协议 (Seedance 2.6 / 2.5 / 2.0 Rende… | 物理硬约束与时长预算协议 / 三层信息解耦框架 (3-Layer Decoup / ·五、 微步进时间轴切片四要素公式（长段高动态专 | `aspect-ratio-adaptation.md`, `camera-specs-15rules.md`, `dialogue-speed-check.md` |
+| `short-drama-director/references/seedance-render-engine.md` | 视频模型三层解耦、双画幅渲染与时长预算协议 (Seedance 2.6 / 2.5 / 2.0… | 物理硬约束与时长预算协议 / 三层信息解耦框架 (3-Layer Decoup / ·五、 微步进时间轴切片四要素公式（长段高动态专 | `aspect-ratio-adaptation.md`, `camera-specs-15rules.md`, `dialogue-speed-check.md` |
 
 ### 08 · 其他参考规范（7 篇）
 
@@ -186,7 +187,7 @@
 | `short-drama-director/references/audiovisual-aesthetic-presets.md` | 全题材六大电影级视听美学预设库 (Audiovisual Aesthetic Presets) | 东方诗意写实风格 (Eastern Poetic / 民国纪实冷灰风格 (Republic Docum / 生猛工业港派动作风格 (Hardcore Hon | — |
 | `short-drama-director/references/delivery-pitfalls.md` | 交付翻车清单（实战回写 · ） | 交付形态：件数、分层、命名 / 提示词自包含：五条铁律 / 资产提示词：结构与格数 | `storyboard-sheet-template.md` |
 | `short-drama-director/references/dialect-voice-control-dictionary.md` | 全国方言 AI 配音控制词典（★外挂参考） | 使用原则（原表头） / 全国方言 AI 配音总控（12 条 · 先读） / 50 套方言控制词典 | `model-adapters.md` |
-| `short-drama-director/references/duration-and-pacing-law.md` | 时长裁定与分段节奏律（V9.0.0 · 全流程唯一权威口径） | 单段总时长「整 5 秒倍数」全局硬律（兼容整档模 / Seedance 2.0 分段节奏铁律 / 强关联节点合并原则（防碎段与硬凑） | `dialogue-speed-check.md`, `model-adapters.md`, `seedance-render-engine.md` |
+| `short-drama-director/references/duration-and-pacing-law.md` | 时长裁定与分段节奏律（V9.5.25 · 全流程唯一权威口径） | 单段总时长「整 5 秒倍数」全局硬律（兼容整档模 / Seedance 2.0 分段节奏铁律 / 强关联节点合并原则（防碎段与硬凑） | `dialogue-speed-check.md`, `model-adapters.md`, `seedance-render-engine.md` |
 | `short-drama-director/references/project-bundle-contract.md` | 可选 JSON 项目包契约 | 边界 / JSON 字段 / 机械校验 | `assets-prompts.md` |
 | `short-drama-director/references/prop-grip-lock.md` | 道具持握锁（PROP-GRIP-LOCK · 治「手机一直在漂移」） | 病根与第一性原则 / 持握五要素（道具在场即须齐） / 迁移三律（道具只允许这三种状态变化） | `asset-prompt-spec.md`, `asset-spatial-ledger.md`, `blooper-prevention-playbook.md` |
 

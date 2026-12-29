@@ -201,8 +201,35 @@ def render(data, report):
     warnings = ["## 机械告警", ""] + [f"- {x['level']} {x['code']} {x['path']}：{md(x['message'])}" for x in report["issues"]]
     if not report["issues"]:
         warnings += ["无机械告警；语义状态仍为 needs_review。"]
+    # ★F20 打通孤岛：额外同源输出 studio_master.md（标准 P2/P2.5/P4 契约），可直接导入迷你工作台/离线看板零丢失解析
+    p2_rows = [
+        f"# {md(p.get('title') or p.get('id') or '项目主档')}",
+        "",
+        f"> 模型锁：{md(p['model'])}；画幅锁：{p['video_aspect']}；总时长：{p['total_duration']}s；素材形态：M0 纯提示词；语义状态：needs_review",
+        "",
+        "## P2 · 资产清单",
+        "| 编码 | 名字 | 视图 | @图片N |",
+        "|---|---|---|---|",
+    ]
+    p25_blocks = ["", "## P2.5 · 资产出图提示词", ""]
+    for idx, a in enumerate(data["assets"], 1):
+        code = str(a["id"]).strip()
+        atype = md(a.get("type") or "资产")
+        p2_rows.append(f"| {code} | {code}（{atype}） | 16:9 | @图{idx} |")
+        p25_blocks += [f"### {code} · {atype}（@图{idx}）", "```text", str(a["prompt"]).strip(), "```", ""]
+    p4_blocks = ["## P4 · 投喂提示词", ""]
+    for s_idx, segment in enumerate(data["segments"], 1):
+        p4_blocks += [f"### 段{s_idx}（{segment['id']} · {segment['duration']}s）", "```text",
+                      f"【画幅风格】{p['video_aspect']}，{md(p['model'])}，入口：{md(segment['entry_state'])}；出口：{md(segment['exit_state'])}。"]
+        for shot in segment["shots"]:
+            dlg = "；".join(f"{d['character_id']}：“{d['text']}”" for d in shot["dialogues"])
+            dlg_part = f" 台词（{dlg}）" if dlg else ""
+            p4_blocks.append(f"[{shot['start']}-{shot['end']}s] {shot['camera']}：{shot['action']}{dlg_part}")
+        p4_blocks += ["```", ""]
+    studio_master = "\n".join(p2_rows + p25_blocks + p4_blocks) + "\n"
     return {"assets-prompts.md": "\n".join(assets + warnings) + "\n",
-            "P3CLEAN_GRID.md": "\n".join(board + warnings) + "\n"}
+            "P3CLEAN_GRID.md": "\n".join(board + warnings) + "\n",
+            "studio_master.md": studio_master}
 
 
 def export_bundle(data, output):

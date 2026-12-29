@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-compile_episode_brief.py — V9.0.0 开场锁动态执行宪法编译器
+compile_episode_brief.py — V9.5.21 开场锁动态执行宪法编译器
 
 按用户选定的开场锁（模型 / 画幅 / 段缝 / 文武赛道 / 影调卡 / 场景类型 / 素材形态 / 时长），
 实时从权威源抽取本集唯一生效条款、物理裁剪全部无关分支，编译输出 ≤6000 字的
@@ -20,7 +20,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "9.0.0"
+VERSION = "9.5.21"
 DEFAULT_MAX_CHARS = 6000
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -190,8 +190,8 @@ def compile_brief(
 ) -> str:
     if model not in MODEL_SPECS:
         raise ValueError(f"不支持的 --model: {model}（仅支持 2.6 / 2.5 / 2.0）")
-    if aspect not in ("16:9", "9:16"):
-        raise ValueError(f"不支持的 --aspect: {aspect}（仅支持 16:9 / 9:16）")
+    if aspect not in ("16:9", "9:16", "21:9"):
+        raise ValueError(f"不支持的 --aspect: {aspect}（支持 16:9 / 9:16 / 21:9）")
     if seam not in SEAM_SPECS:
         raise ValueError(f"不支持的 --seam: {seam}（仅支持 hardcut / freeze）")
     if model == "2.0" and seam == "freeze":
@@ -219,7 +219,7 @@ def compile_brief(
     p0_redlines = extract_p0_redlines()
     style_title, style_body = extract_style_card(style)
 
-    aspect_cn = "16:9 横屏" if aspect == "16:9" else "9:16 竖屏"
+    aspect_cn = {"16:9": "16:9 横屏", "9:16": "9:16 竖屏", "21:9": "21:9 电影宽银幕"}.get(aspect, aspect)
     seam_line = sspec["label"] if multi_seg else "单段直出（无需跨段段缝）"
     seam_rules_md = (
         "\n".join(f"- {r}" for r in sspec["rules"]) + (f"\n- {seam_note_extra}" if seam_note_extra else "")
@@ -277,12 +277,13 @@ def compile_brief(
 【强制禁止项】画面：禁字幕、禁水印（含 Logo）；音频：禁背景音乐、禁旁白。
 ```
 
-## 七、两步走交付协议（创作与纠错分离）
-1. **第一遍（导演创作）**：紧盯上方「节奏时钟 + 全景全员入画 + 活人口语 + 视觉动作」，先写出完整一集主档 `.md`。
-2. **第二遍（代码硬机检 + 定点修）**：写完立刻执行下方命令，只照 `FAIL` 报错定点修改，直到 `FAIL=0` 再进视频生成：
+## 七、分阶段前置过站门禁（每步出完即检 · 0 FAIL 才进下一步）
+严禁拖到最后才统一大体检！每完成一个阶段立刻运行对应命令，照 `FAIL` 定点修复至清零再进入下一阶段：
 ```bash
-python3 short-drama-director/scripts/validate_prompt.py <本集主档.md> --model {model} --combat {cspec['validate_flag']} --aspect {aspect} --compact
-python3 sd-feed-engine/scripts/gate_check.py <本集主档.md> --model {model} --mode {mode}
+python3 run_stage.py --stage P0 <00_立项包.md> --multi-segment                     # 过 P0 锁门 → 准进 P1 剧本
+python3 run_stage.py --stage P1 <01_剧本.md> --market domestic                     # 过 P1 剧本门 → 准进 P2 资产
+python3 run_stage.py --stage P2 <02_资产交付.md>                                   # 过 P2 资产门 → 准进 P3/P4 分镜
+python3 run_stage.py --stage P4 <本集主档.md> --model {model} --aspect {aspect}    # 过 P4 分镜门(含C系+契约+工作台) → 准交付
 ```
 """
     brief = brief.strip() + "\n"
@@ -320,7 +321,7 @@ def run_self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description="按开场锁动态编译 ≤6000 字《本集精简执行指令》")
     ap.add_argument("--model", default="2.5", choices=["2.6", "2.5", "2.0"], help="A锁：模型版本")
-    ap.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"], help="B锁：画幅")
+    ap.add_argument("--aspect", default="16:9", choices=["16:9", "9:16", "21:9"], help="B锁：画幅")
     ap.add_argument("--seam", default="hardcut", choices=["hardcut", "freeze"], help="D锁：段缝（hardcut=①换机位硬切 / freeze=②尾帧定格）")
     ap.add_argument("--combat", default="none", choices=["none", "R1", "R2", "R3"], help="文武赛道（none/R1/R2/R3）")
     ap.add_argument("--style", default="03", help="I锁：影调卡编号 01~24，或 custom:自定义画风描述")
@@ -354,7 +355,7 @@ def main() -> int:
         locks = st.get("locks", {})
         if locks.get("model") in MODEL_SPECS:
             kw["model"] = str(locks["model"])
-        if locks.get("aspect") in ("16:9", "9:16"):
+        if locks.get("aspect") in ("16:9", "9:16", "21:9"):
             kw["aspect"] = str(locks["aspect"])
         if str(locks.get("seam", "")) in ("1", "hardcut"):
             kw["seam"] = "hardcut"

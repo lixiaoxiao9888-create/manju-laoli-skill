@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-sd_core.py · 漫剧老李 V9.0.0 套装唯一公共解析内核与跨阶段状态台账引擎
+sd_core.py · 漫剧老李 V9.5.21 套装唯一公共解析内核与跨阶段状态台账引擎
 定位：
   1. 终结「多脚本各自写正则导致修A漏B」——统一提供 TIME_RE、SHOT_TAG_RE、模型时长与字数契约、
      镜行解析 parse_shots()、时间轴解析 parse_time_ranges()、镜行头提取 extract_shot_head()。
@@ -180,19 +180,21 @@ def default_project_state():
                 "id": "PRP-01",
                 "fig_no": 4,
                 "material_desc": "黄铜实心哑光表壳，表面有细密划痕，呈暗黄金属本色",
+                "mount": "手持：@林风",
             }
         },
         "segments": [
             {
                 "seg_id": "段1",
                 "scene": "地下拳馆走廊",
+                "fixed_anchor": "铁艺双开门（后墙）、水泥走廊墙（左右两侧）、顶灯（画面中·上）",
                 "segment_type": "战斗动作段",
                 "emotion_anchor_id": "E04",
                 "camera_combo_80": "中近景 · 侧45度",
                 "forbidden_zone_unlock": "A类解锁：贴身格斗爆发瞬间允许正侧面切镜",
                 "standing": [
-                    "@林风（画面左 · 水泥走廊中段 · 朝右 · 立 · 身后是斑驳混凝土墙面）",
-                    "@陈枭（画面右 · 铁门前 · 朝左 · 立 · 身后是铁艺双开门）",
+                    "@林风（画面左前 · 水泥走廊中段 · 朝右 · 立 · 身后是斑驳混凝土墙面）",
+                    "@陈枭（画面右后 · 铁门前 · 朝左 · 立 · 身后是铁艺双开门）",
                 ],
                 "storyboard_panels": [
                     "起势：林风蹬地沉腰蓄力",
@@ -333,7 +335,7 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="漫剧老李 V9.0.0 公共解析内核与状态台账工具")
+    ap = argparse.ArgumentParser(description="漫剧老李 V9.5.21 公共解析内核与状态台账工具")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--init-state", metavar="JSON_PATH", help="生成标准 project_state.json 模板")
     args = ap.parse_args()

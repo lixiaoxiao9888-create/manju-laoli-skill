@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""锁凭证机检 (check_locks.py) · V9.0.0-rev2
+"""锁凭证机检 (check_locks.py) · V9.5.21-rev2
 
 为什么存在这个脚本（2026-11-25 用户追责事故）：
     包规第 61/112/248 行写明「五道前置锁 + I 画风锁全部必须弹出让用户选」，
@@ -121,6 +121,9 @@ def audit_text(text, multi_segment=False):
     start = text.index(BEGIN_MARK) + len(BEGIN_MARK)
     end = text.index(END_MARK)
     block = text[start:end]
+    # L0-ZWC: 拦截复制粘贴混入的零宽不可见字符（防破坏锁值关键词匹配）
+    if re.search(r"[\u200b\u200c\u200d\u2060\ufeff]", block):
+        fails.append("L0-ZWC 锁台账块检出零宽不可见字符（\\u200b/\\u200d 等）——请清洗后再过门，防止下游解析静默失效")
     rows = _parse_rows(block)
     if not rows:
         fails.append("L1 台账块为空（BEGIN/END 之间没有任何 [LOCK] 行）")
@@ -134,7 +137,7 @@ def audit_text(text, multi_segment=False):
             fails.append("L7 锁项重复：`%s` 出现两次以上（后写覆盖前写 = 静默改锁）" % nm)
         seen[nm] = seen.get(nm, 0) + 1
 
-    need = list(REQUIRED) + ([REQUIRED_MULTI] if multi_segment else [])  # V9.0.0: 多段任务恢复 D 段缝二选一必填校验
+    need = list(REQUIRED) + ([REQUIRED_MULTI] if multi_segment else [])  # V9.5.21: 多段任务恢复 D 段缝二选一必填校验
     for canonical, aliases in need:
         hit = None
         for r in rows:

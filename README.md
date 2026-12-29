@@ -2,12 +2,12 @@
 
 # 🎬 漫剧老李 · AIGC 短剧全流程工业化 Skill
 
-**V9.0.0 正式版** · 1 总控 + 10 子技能 · 55 份规则库 · 一条链跑到投喂稿
+**V9.5.25 正式版** · 1 总控 + 10 子技能 · 55 份规则库 · 一条链跑到投喂稿
 
-![Version](https://img.shields.io/badge/版本-V9.0.0-6a5acd?style=for-the-badge)
+![Version](https://img.shields.io/badge/版本-V9.5.25-6a5acd?style=for-the-badge)
 ![Structure](https://img.shields.io/badge/结构-1%20总控%20%7C%2010%20子技能-8e44ad?style=for-the-badge)
 ![Rulebooks](https://img.shields.io/badge/规则库-55%20份-00b4d8?style=for-the-badge)
-![Files](https://img.shields.io/badge/文件-185-2ec4b6?style=for-the-badge)
+![Files](https://img.shields.io/badge/文件-188-2ec4b6?style=for-the-badge)
 ![QC](https://img.shields.io/badge/机检-C1~C41-ff6b6b?style=for-the-badge)
 
 ![Models](https://img.shields.io/badge/模型-Seedance%202.6%20%7C%202.5%20%7C%202.0-9d4edd?style=for-the-badge)
@@ -19,7 +19,7 @@
 
 </div>
 
-> **版本**：V9.0.0 正式版 · 现行唯一版本口径 · 1 总控 + 10 子技能 · 四层纵深
+> **版本**：V9.5.25 正式版 · 现行唯一版本口径 · 1 总控 + 10 子技能 · 四层纵深
 > **一句话**：给 AI 助手执行的 AIGC 短剧工业化流水线——开场锁 → 剧本 → 资产 → 分镜 → 投喂稿 → 机检 → 迷你工作台出片。
 
 ---
@@ -34,10 +34,13 @@
 
 ---
 
-## 🆕 V9.0.0 重点升级
+## 🆕 V9.5.25 重点升级
 
 | 升级 | 做了什么 |
 |:---|:---|
+| **Seedance 2.0 防翻车四铁律** | 新增机检 `C20p`（单镜禁 3 人过肩 · 防 180° 越轴，硬阻断）· `C20q`（2.0 单镜禁复合绕行 · 防迷路）· `C20r`（全景禁拍小道具动作）· `C20s`（2.0 内外双景切近景必复锚室内背景），同步接入 3D 白模实时预检红灯 |
+| **3D 白模预演升级** | 多人逐镜动态走动 · 两拐点绕桌避障 · 起坐 / 跪地姿势过渡 · 跨段末态继承与地面轨迹线（V9.5.21） |
+| **迷你工作台修复** | 双协议生图按 endpoints 过滤，不再白撞 `/chat/completions` 404 · 3D 白模站位继承与跨集隔离 · 顶栏窄屏不再压叠 · 界面「实体」统一为「资产」（V9.5.22~25） |
 | **动态精简指令编译** | 新增 `compile_episode_brief.py`：开场锁齐备后，把当集规则编译成 **≤6,000 字零分支执行指令**，实时同步 9 条 P0 红线与单张影调卡；已接入总检第 11 项 |
 | **9 条烧钱 P0 硬红线** | 9 条全部升格为代码级 `FAIL`（`exit 1`），出稿前触发任一即打回 |
 | **Seedance 2.6 / 2.5 / 2.0 全通跑** | 三档模型全量拉平：2.6（单段 45s·可改稿/续写）/ 2.5（30s）/ 2.0（15s），语法契约彻底分流 |
@@ -191,6 +194,7 @@ manju-laoli-skill/
 
 ## 📜 更新历史
 
+- **V9.5.25**（2026-12-29）— Seedance 2.0 防翻车四铁律 `C20p`~`C20s` · 3D 白模预检升级 · 迷你工作台双协议与 UI 修复 · run_stage 新增 P3/P5 阶段门
 - **V9.0.0**（2026-12-22）— 动态指令编译 · 9 条烧钱 P0 硬红线 · Seedance 2.6/2.5/2.0 全通跑 · 迷你工作台 Range/一键高光/剪映字幕轨 · Wiki 检索 · 11 项总检全绿
 - **V8.9.18**（2026-12-15）— 全平台通跑架构收口：16 种运镜主库 · D 锁二选一回归 · 慢动作冲突清零 · 2.0/2.5 拉平
 - **V8.2.0**（2026-11-24）— 文武三轨分镜 · 场景五宫格 · 站位方案 C+/C++ · 机检扩至 C1~C41
@@ -208,9 +212,9 @@ manju-laoli-skill/
 
 ## Manju Laoli · AIGC Short-Drama Industrial Pipeline Skill
 
-**V9.0.0 Official Release** · 1 router + 10 sub-skills · 55 rulebooks · one chain from brief to feed-ready prompts
+**V9.5.25 Official Release** · 1 router + 10 sub-skills · 55 rulebooks · one chain from brief to feed-ready prompts
 
-![Version](https://img.shields.io/badge/version-V9.0.0-6a5acd?style=flat-square)
+![Version](https://img.shields.io/badge/version-V9.5.25-6a5acd?style=flat-square)
 ![Structure](https://img.shields.io/badge/structure-1%20router%20%7C%2010%20sub--skills-8e44ad?style=flat-square)
 ![Models](https://img.shields.io/badge/models-Seedance%202.6%20%7C%202.5%20%7C%202.0-9d4edd?style=flat-square)
 ![QC](https://img.shields.io/badge/QC-C1~C41-ff6b6b?style=flat-square)
@@ -219,10 +223,13 @@ manju-laoli-skill/
 
 </div>
 
-### 🆕 What's new in V9.0.0
+### 🆕 What's new in V9.5.25
 
 | Upgrade | What it does |
 |:---|:---|
+| **Seedance 2.0 anti-fail four rules** | New lint gates `C20p` (no 3-person over-the-shoulder in one shot — 180° axis guard, FAIL) · `C20q` (no compound orbiting in a 2.0 shot) · `C20r` (no small-prop actions in wide shots) · `C20s` (2.0 cross-scene cut to close-up must re-anchor the interior background), wired into the 3D white-model pre-check |
+| **3D white-model previs** | Multi-character walk-through per shot · two-turnpoint table avoidance · sit/kneel pose transitions · cross-segment end-state inheritance with floor tracks (V9.5.21) |
+| **Mini workbench fixes** | Dual-protocol image endpoints filter (no more `/chat/completions` 404) · 3D white-model position inheritance and cross-episode isolation · narrow-screen header overlap fix · 'entity' → 'asset' wording (V9.5.22–25) |
 | **Dynamic brief compiler** | `compile_episode_brief.py` compiles the episode's rules into a ≤6,000-character branchless instruction sheet after the opening locks, syncing the 9 P0 red lines; part of the 11-item suite check |
 | **9 cost-burning P0 red lines** | all nine promoted to code-level `FAIL` (`exit 1`) before a draft can ship |
 | **Seedance 2.6 / 2.5 / 2.0** | three model tiers fully aligned: 2.6 (45 s segment, revise/continue), 2.5 (30 s), 2.0 (15 s) |
@@ -297,6 +304,6 @@ python short-drama-director/scripts/wiki_engine.py --query "opening locks"
 </tr>
 </table>
 
-## V9.0.0 稳定性能力与边界
+## V9.5.25 稳定性能力与边界
 
 新增完整章节分页、JSON/text 统一门禁、多对白累计及 JSON 单源导出。使用单源项目时必读 `short-drama-director/references/project-bundle-contract.md`。导出仅含资产提示词与 P3CLEAN_GRID 计划；不是已生成图片，也不是已经过 P4 模型适配的投喂稿。旧示例回归和未解决项见包外交付说明，不以机检 PASS 代替语义与实拍验收。

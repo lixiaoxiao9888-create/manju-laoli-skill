@@ -1,5 +1,5 @@
-# 「站位 × 机位调度 × 构图 × 视线」四位一体铁律（V9.0.0 全画幅通用吸收版）
-> ℹ️ **V9.0.0 归属与从属声明**：本文件为空间站位体系的细分工具/台账格式参考；**段内站位决策唯一权威见 `short-drama-director/references/blocking-direction.md`**，**跨段衔接唯一权威见 `short-drama-director/references/segment-splicing.md`**，口径冲突时以两份主权威为准。
+# 「站位 × 机位调度 × 构图 × 视线」四位一体铁律（V9.5.21 全画幅通用吸收版）
+> ℹ️ **V9.5.21 归属与从属声明**：本文件为空间站位体系的细分工具/台账格式参考；**段内站位决策唯一权威见 `short-drama-director/references/blocking-direction.md`**，**跨段衔接唯一权威见 `short-drama-director/references/segment-splicing.md`**，口径冲突时以两份主权威为准。
 
 
 > **第一性原则**：AI 视频中的空间连续性与视线准确性，由**「3D 站位 → 机位调度 → 镜头构图 → 视线解剖」**四环严格推导决定。四环统一自洽，无需事后补丁。

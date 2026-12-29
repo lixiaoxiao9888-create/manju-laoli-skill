@@ -35,7 +35,7 @@
     E16 时长虚标(v4.9.1·全档; 凡标注【本集时长】即校验, 带不带「秒」字均可): 标注>可拆时长×1.20  FAIL
           可拆时长 = 纯台词字数÷4.5(参考语速) + 动作行数×动作拍权重 + 5s 留白；动作行字数不参与时长换算
     E17 长档降级(v3.4.2·long 档): 【本集时长】< 150 秒(长档下限)          FAIL
-    E18 对白语气供给(v3.4.3/v5.0·对接导演端 V9.0.0 C16 / model-adapters §5.2):
+    E18 对白语气供给(v3.4.3/v5.0·对接导演端 V9.5.21 C16 / model-adapters §5.2):
         E18a 神态短语含空泛情绪结果词(开心/愤怒等)                       WARN
         E18b 全篇对白行无一处语气词(极端态: 嗓音/发声方式信息整集缺失)    WARN
         E18c 神态短语含网文常态套话(眼神微冷/淡淡开口/嘴角勾起等 · v5.0)  WARN
@@ -92,7 +92,7 @@ DLG_TARGET = {90: 400, 120: 540, 150: 670, 180: 800, 195: 870}   # 各目标时�
 WIN15_MAX_CHARS = 105                 # E19: 任何连续对白块净字数上限(字)，≈15秒×7.0字/s触顶
 DRY_DLG_RUN_MAX = 6                  # E24 (v4.9): 连续纯对白无 △ 动作行的最大行数上限（>6 行即告警干聊断层）
 
-# ---- 对白语气供给（v3.4.3 / v5.0 · 对接导演端 V9.0.0 C16 / model-adapters §5.2 对白三要素）----
+# ---- 对白语气供给（v3.4.3 / v5.0 · 对接导演端 V9.5.21 C16 / model-adapters §5.2 对白三要素）----
 TONE_WORDS = ("嘶哑", "沙哑", "气音", "颤声", "发颤", "哭腔", "哽咽", "破音", "气若游丝",
               "有气无力", "低语", "轻声", "柔声", "厉声", "厉喝", "嘶吼", "低吼", "怒喝",
               "咆哮", "一字一顿", "一字一句", "拖长音", "阴阳怪气", "讥诮", "嗤笑", "冷笑",
@@ -288,7 +288,7 @@ def resolve_profile(text, profile="auto"):
 
 def net_band(text, profile):
     """正文体量【参考带】。优先按剧本自报的【本集时长】动态推导，并按冲突形态微调系数"""
-    m = re.search(r"【本集时长】[：:]?\s*(\d+)", text)
+    m = re.search(r"(?:【本集时长】|DURATION_TARGET)[：:]?\s*(\d+)", text)
     if m:
         t = int(m.group(1))
         if t > 0:
@@ -303,7 +303,7 @@ def net_band(text, profile):
 
 
 def scene_count(text):
-    return len(re.findall(r"^\[场景\]|^【场景】|^##?\s*场景", text, re.M))
+    return len(re.findall(r"^\[场景\]|^【场景】|^##?\s*场景|^##\s*EP\d+-SC\d+", text, re.M))
 
 
 def first_content_lines(text, n=3):
@@ -361,7 +361,7 @@ def validate(text, prev_texts=(), profile="auto", market="domestic"):
 
     sc = scene_count(text)
     _cap = prof["scenes"]
-    _md = re.search(r"【本集时长】[：:]\s*(\d+)", text)
+    _md = re.search(r"(?:【本集时长】|DURATION_TARGET)[：:]?\s*(\d+)", text)
     if _md:
         _t = int(_md.group(1))
         if _t > 0:
@@ -380,7 +380,7 @@ def validate(text, prev_texts=(), profile="auto", market="domestic"):
         if w in head:
             warns.append(f"E5 开篇疑似废镜头禁词「{w}」")
 
-    if not re.search(r"【本集断章卡点】|\[本集断章", text):
+    if not re.search(r"【本集断章卡点】|\[本集断章|^##\s*本集结束", text, re.M):
         fails.append("E6 缺【本集断章卡点】段")
     else:
         seg = re.search(r"【本集断章卡点】(.{0,200})", text, re.S)
@@ -490,7 +490,7 @@ def validate(text, prev_texts=(), profile="auto", market="domestic"):
 
     # E16 时长虚标 / E17 长档降级
     # v4.9.1 修复回植：正则「秒」字可选（写【本集时长】180 也能识别），E16 扩为全档生效
-    m_dur = re.search(r"【本集时长】[:：]?\s*(\d{2,4})(?:\s*秒)?", text)
+    m_dur = re.search(r"(?:【本集时长】|DURATION_TARGET)[:：]?\s*(\d{2,4})(?:\s*秒)?", text)
     if m_dur:
         dlg_chars = 0
         action_lines = 0
@@ -639,7 +639,7 @@ def validate(text, prev_texts=(), profile="auto", market="domestic"):
         _s = _raw.strip()
         if not _s:
             continue
-        if _s.startswith(("[场景]", "【场景】")):
+        if _s.startswith(("[场景]", "【场景】")) or re.match(r"^##\s*EP\d+-SC\d+", _s):
             if cur_sc is not None:
                 scene_blocks.append((cur_sc, cur_first_act or ""))
             cur_sc = re.sub(r"^(?:\[场景\]|【场景】)\s*[:：]?\s*", "", _s)

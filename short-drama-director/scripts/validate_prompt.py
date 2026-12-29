@@ -484,7 +484,7 @@ LOWER_BODY_RE = re.compile(r"胸|腰|腹|臀|腿|膝|脚|鞋|下半身|下身|�
 LOWER_BODY_ACTION = re.compile(r"[拧蹬转挺沉坐送折弓弹震扭摆收蓄绷顶撑挫旋翻仰含塌拔]")
 FULL_BODY_RE = re.compile(r"全身|完整站位|整个人|从头顶")
 # C20e 过肩镜头几何：后肩过左肩→画面右前景；后肩过右肩→画面左前景（镜像）；前肩同名侧
-OTS_RE = re.compile(r"(后肩|前肩)\s*过[^，。；、]{0,10}?(左|右)(?:前)?肩")
+OTS_RE = re.compile(r"(后肩|前肩)?\s*过[^，。；、。\n]{0,10}?(左|右)(?:前)?肩")
 OTS_SIDE_MAP = {("后肩", "左"): "右", ("后肩", "右"): "左",
                 ("前肩", "左"): "左", ("前肩", "右"): "右"}
 OTS_FG_RE = re.compile(r"画面(左|右)前景")
@@ -527,10 +527,12 @@ CAM_FAMILIES = {
     #   「快速平摇」「平摇」，原词表只有「摇镜」→ C18g 连报 2 条"镜行未标注运镜"假告警。
     #   这类"方向+摇/移"复合词是中文分镜稿的高频写法，缺一个就误报一条。
     "平摇": "摇", "横摇": "摇", "急摇": "摇", "仰摇": "俯仰", "俯摇": "俯仰", "直摇": "摇", "摇摄": "摇", "纵摇": "俯仰", "跟摇": "跟",
-    # ★V9.0.0 补全（共享 16 运镜库全覆盖 + 拆开旧版管道符字面键 BUG）：
+    # ★V9.5.21 补全（共享 16 运镜库全覆盖 + 拆开旧版管道符字面键 BUG）：
     "短跟": "跟", "侧跟": "跟", "背跟": "跟", "退拍": "拉", "后撤": "拉",
     "焦点转移": "移焦", "拉焦": "移焦", "Rack Focus": "移焦", "长焦压缩": "固定", "前景掠过": "横移",
-    "侧移": "横移", "斜移": "横移", "前移": "推", "后移": "拉", "推移": "推", "拉升": "拉",
+    "侧移": "横移", "斜移": "横移", "微移": "横移", "移焦": "移焦", "前移": "推", "后移": "拉", "推移": "推", "拉升": "拉",
+    # ★V9.5.21 补录：「微移」（高频轻量横移写法）与「移焦」（与 拉焦/焦点转移 同义的独立词）此前不在表内，
+    #   照稿写必被判 C18g「镜行未标注运镜」；同批与工作台 PV3D 词表同源导出（工作台直接读本表生成）。
     "跟随": "跟", "跟移": "跟",
     "跟拍": "跟", "跟移": "跟", "摇镜": "摇", "俯仰": "俯仰", "上摇": "俯仰", "下摇": "俯仰",
     "升降": "升降", "环绕": "环绕", "弧形": "环绕",
@@ -637,7 +639,7 @@ TONE_TAG_RE = re.compile(r"[^（()【】\[\]]{1,16}?\s*[（(]\s*([^）)]{1,40}?)
 #   前缀列为非捕获组，group(1) 恒为裸人名；`@老周` 纯净式不受影响。
 #   ⚠️ 注意：`asset-delivery-modes.md` 红线 11 明令「接线单不写内部 ID」——本兼容只为让机检
 #   不误伤存量示例，**不构成对编号式写法的认可**，新稿仍应写 `@人名`。
-ZW_PERSON_RE = re.compile(r"@(?:(?:CHR|SCN|PRP|ITM|PROP|ENV|OBJ)-)?([^\s@（）()【】，、；;：:]+)")
+ZW_PERSON_RE = re.compile(r"@(?:(?:CHR|SCN|PRP|ITM|PROP|ENV|OBJ)-(?![0-9]+(?:[\s@（）()【】，、；;：:]|$)))?([^\s@（）()【】，、；;：:]+)")
 C17_EXIT_WORDS = ("离画", "退场", "离场", "出画", "未入镜", "不入镜")
 
 # ★站位人物宽松兜底解析（2026-10-11 新增 · 与 C7c 元检查配套）：
@@ -723,7 +725,7 @@ LIGHT_DIR_RE = re.compile(
 # C32 豁免③ 模板骨架行 / 占位符行黑名单（七段式骨架图、各引擎的"格式模板"里的镜行是**占位骨架**，
 #   不是真实镜行——它们故意只写要素名不写内容，C32 不适用）。
 C32_PLACEHOLDER = (
-    "…", "〔", "景别 · 视角角度 · 运镜",
+    "…", "〔", "景别 · 视角角度 · 运镜", "景别 · 焦段 · 视角角度 · 运镜",
     "动作与受力", "音效描述", "动作描述与接触受力", "接触受力事实", "情绪拐点与破防",
     "终结技绝杀命中高潮定格",
 )
@@ -1190,7 +1192,7 @@ def _c23_check(text, style_source=None):
     has_s9 = bool(_m9)
     if not has_s8:
         issues.append("C23a 缺段8【STYLE｜视觉风格 · 全片锁死】——I 画风锁未落地（选卡/默认卡后由系统生成）")
-    # ★V9.0.0 纯视觉提纯：24 张影调美术卡彻底取消段 9【PERFORMANCE】注入，不再强制要求段 9
+    # ★V9.5.21 纯视觉提纯：24 张影调美术卡彻底取消段 9【PERFORMANCE】注入，不再强制要求段 9
 
     def _block(tag):
         m = re.search(r"(?m)^" + re.escape(tag), text)
@@ -1523,7 +1525,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         if _ots_cnt > 2:
             warns.append(f"C1b-OTS-OVERUSE [{_sn}] 单段过肩镜（OTS）达 {_ots_cnt} 镜"
                          "（建议封顶 ≤2 镜且 ≤3s，≥75% 用干净单人斜侧 45° 近景/反打，防左右站位与背景混乱）")
-        # -- C1b-CAM-MONOTONE 防运镜单调复读（V9.0.0 · 2.0 与 2.5 双版本生效）--
+        # -- C1b-CAM-MONOTONE 防运镜单调复读（V9.5.21 · 2.0 与 2.5 双版本生效）--
         if not _is_ambient_exempt and len(_seg_shot_lines) >= 5:
             _cam_rx = re.compile(r"(焦点转移|拉焦|前导倒退跟拍|倒退跟拍|横移揭示|后拉揭示|低位仰摇|由下而上仰摇|视线摇镜|半环绕|环绕|长焦压缩|急速变焦|光学变焦|滑动变焦|升降|俯仰|退拍|后撤|急推|突进推|窒息缓推|缓推|微推|缓拉|拉远|短跟|跟拍|横摇|摇镜|横移|竖移|手持微动|手持晃动|手持|固定锁|固定)")
             _cam_seq = []
@@ -1544,7 +1546,39 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                         _cur_run = 1
                 if (len(_uniq_cams) < 3 and _basic_only) or _max_run >= 4:
                     warns.append(f"C1b-CAM-MONOTONE [{_sn}] 段内运镜偏单调（共 {len(_cam_seq)} 镜仅用 {len(_uniq_cams)} 种，最长连用 {_max_run} 镜）——请从总控统一运镜主库（wenxi-wuxi-storyboard-logic.md §4.1.5）调取焦点转移/前导倒退跟拍/横移揭示/后拉揭示/低位仰摇/视线摇镜/半环绕等丰富视听层次")
-        # -- C1b-20-SLOWMO Seedance 2.0 禁残留 96fps/慢镜/升格（V9.0.0 堵漏 · FAIL）--
+        # -- C1b-AI-PLAIN-LANG 给AI看的物理大白话门（3 类通用词壳模式检测，告别穷举打地鼠）--
+        _gan_whitelist = {
+            "颗粒感", "胶片感", "实拍感", "纪实感", "手绘感", "真实感", "立体感",
+            "层次感", "呼吸感", "临场感", "质感", "触感", "观感", "痛感", "冷感",
+            "暖感", "湿感", "年代感", "港片感", "电影感", "厚重感", "金属感",
+            "颗粒质感", "胶片质感", "油画感", "水墨感", "速度感", "重量感", "失重感",
+        }
+        _gan_rx = re.compile(r"([\u4e00-\u9fa5]{1,3}感)")
+        _shell_rx = re.compile(
+            r"([\u4e00-\u9fa5]{0,3}拉满|扑面而来|呼之欲出|极致呈现|暗流涌动|气场全开|气场强大|"
+            r"威压[扑震扩]?[面散]?|似笑非笑|微不可察地[一\u4e00-\u9fa5]|眼神深邃|复杂情绪|"
+            r"心头一[紧震凛沉凉颤]|内心[翻震剧波涌]|心中[暗一冷默]|思绪[翻万]|暗自[盘冷]|"
+            r"扭腰松垮|重心[下后][沉撤移]|气息[一下压受][滞沉住阻]|身体中轴偏移|蓄势待发|意志坚定)"
+        )
+        _abs_hits = []
+        for _lt in _seg_shot_lines:
+            # 去掉台词引号内文字，只检画面描述（角色自己说的话不拦截）
+            _vis = re.sub(r'[“"「][^”"」]*[”"」]', "", _lt)
+            for _m in _gan_rx.finditer(_vis):
+                _w = _m.group(1)
+                if _w not in _gan_whitelist and not any(_w.endswith(_ok) for _ok in _gan_whitelist):
+                    if _w not in _abs_hits:
+                        _abs_hits.append(_w)
+            for _m in _shell_rx.finditer(_vis):
+                _w = _m.group(1)
+                if _w not in _abs_hits:
+                    _abs_hits.append(_w)
+        if _abs_hits:
+            warns.append(
+                f"C1b-AI-PLAIN-LANG [{_sn}] 检测到抽象感受词/心理戏/黑话壳：{'、'.join(_abs_hits[:6])}。"
+                "请按「具体部位+肉眼动作」+「风/光/发丝等物理联动」改写（如「开口时，一阵窗风从侧后方带起几缕黑发，发丝掠过脸颊」），详见 model-adapters.md §5.0.7"
+            )
+        # -- C1b-20-SLOWMO Seedance 2.0 禁残留 96fps/慢镜/升格（V9.5.21 堵漏 · FAIL）--
         if model == "2.0":
             _slow_hits = []
             for _sline in _st.splitlines():
@@ -1964,9 +1998,9 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                              "（short-drama-camera-system.md §一 景别与表演幅度绑定）")
         # ---- C20e 过肩镜头几何·左右前景判定（short-drama-camera-system.md §三）----
         # 左右前景写反 → 模型把肩膀挡在错的位置、前后景人物颠倒。
-        _ots = OTS_RE.search(_pic)
+        _ots = OTS_RE.search(line)
         if _ots:
-            _kind, _side = _ots.group(1), _ots.group(2)
+            _kind, _side = (_ots.group(1) or "后肩"), _ots.group(2)
             _expect = OTS_SIDE_MAP[(_kind, _side)]
             _fg = OTS_FG_RE.search(_pic)
             if not _fg:
@@ -2020,7 +2054,8 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     #   先把镜行头的括注剥掉再扫，避免把合规版式判成违规。
     _feed_probe = "\n".join(
         re.sub(r"（[^（）]*?(?:换机位|硬切|切景别|转场|J-?cut|L-?cut|声先画后|音桥)[^（）]*?）", "", _ln)
-        for _ln in _feed.splitlines())
+        for _ln in _feed.splitlines()
+        if not _ln.strip().startswith("【段缝衔接】"))
     workflow = re.findall(r"末态继承|拼接节点|换机位|同机位硬接|可变数据|每段重写|每段更新|导演戏核思考单|分镜导演视听意图单|为了表达|(?<![A-Za-z0-9])[DV][1-5](?:｜|动机|钩子|布局|视角|意图)", _feed_probe)
     if workflow:
         warns.append(f"C12 工作流规则名词混入投喂正文 {sorted(set(workflow))}——投喂正文只写「画面长什么样」，规则由执行者应用（末态继承/换机位等不进稿）")
@@ -2205,7 +2240,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
             while _j < len(_lines) and not _lines[_j].strip().startswith("【"):
                 _zw_block += _lines[_j]
                 _j += 1
-            _zw_people = ZW_PERSON_RE.findall(_zw_block) or _zw_people_loose(_zw_block)
+            _zw_people = list(dict.fromkeys(ZW_PERSON_RE.findall(_zw_block) or _zw_people_loose(_zw_block)))
         _shots = [(_seg_base + n, l) for n, l in enumerate(_lines) if TIME_RE.search(l)]
         _dlgs = [(n, l, l.find("台词：")) for n, l in _shots
                  if l.find("台词：") >= 0 and not NO_LINE_RE.match(l, l.find("台词："))]
@@ -2240,17 +2275,27 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
     _ZW_FIELD_RE = re.compile(r"@([\u4e00-\u9fa5A-Za-z0-9_\-]+)\s*[（(]([^）)]*)[）)]")
     _POS_ORDER = ("画面左后", "画面右后", "画面中后", "画面左前", "画面右前",
                   "画面左", "画面右", "画面中", "画面前", "画面后")
+    _POS_ORDER_C17D = (
+        "前景偏左", "前景偏右", "前景居中", "前景左", "前景右",
+        "中后景偏左", "中后景偏右", "中景偏左", "中景偏右",
+        "后景偏左", "后景偏右", "后景左", "后景右",
+    ) + _POS_ORDER
 
-    def _zw_fields(block):
+    def _zw_fields(block, include_vertical=False):
         _out = {}
+        _pos_list = _POS_ORDER_C17D if include_vertical else _POS_ORDER
         for _m in _ZW_FIELD_RE.finditer(block):
             _nm, _inner = _m.group(1), _m.group(2)
-            _pos = next((p for p in _POS_ORDER if p in _inner), "")
+            _pos = next((p for p in _pos_list if p in _inner), "")
             _anc = ""
             _am = re.search(r"(?:身后|背后|侧后|后方|背靠)(?:为|是|：)?\s*([^，,；;）)〕\]·]{1,20})", _inner)
             if _am:
                 _anc = _am.group(1).strip().strip("*").strip()
-            _out[_nm] = (_pos, _anc)
+            _fac = ""
+            _fm = re.search(r"面向(?:画)?([左右前后]{1,2})", _inner)
+            if _fm:
+                _fac = _fm.group(1)
+            _out[_nm] = (_pos, _anc, _fac)
         return _out
 
     def _seg_scns(lines_list):
@@ -2261,18 +2306,24 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         _sc1, _sc2 = _seg_scns(_l1), _seg_scns(_l2)
         if _sc1 and _sc2 and _sc1 != _sc2:
             continue
-        _f1, _f2 = _zw_fields(_blk1), _zw_fields(_blk2)
+        _f1, _f2 = _zw_fields(_blk1, include_vertical=True), _zw_fields(_blk2, include_vertical=True)
         _sm = re.search(r"位移[:：]([^\n]*)", _blk2)
         _shift = _sm.group(1) if _sm else ""
+        for _ln2 in _l2:
+            if _ln2.strip().startswith("【位移】"):
+                _shift += " " + _ln2
         _drift = []
         for _nm in _f2:
             if _nm not in _f1:
                 continue
-            (_p1v, _a1v), (_p2v, _a2v) = _f1[_nm], _f2[_nm]
-            if _p1v and _p2v and _p1v != _p2v and _nm not in _shift:
+            (_p1v, _a1v, _fc1), (_p2v, _a2v, _fc2) = _f1[_nm], _f2[_nm]
+            _shifted = (_nm in _shift) or (re.sub(r"^(?:CHR|SCN|PRP)-", "", _nm) in _shift)
+            if _p1v and _p2v and _p1v != _p2v and not _shifted:
                 _drift.append(f"{_nm} 画面位置 {_p1v}→{_p2v}")
-            elif _a1v and _a2v and _a1v != _a2v and _nm not in _shift:
+            elif _a1v and _a2v and _a1v != _a2v and not _shifted:
                 _drift.append(f"{_nm} 背景锚 {_a1v}→{_a2v}")
+            elif _fc1 and _fc2 and (("左" in _fc1 and "右" in _fc2) or ("右" in _fc1 and "左" in _fc2)) and not _shifted:
+                _drift.append(f"{_nm} 面向翻轴 面向{_fc1}→面向{_fc2}")
         if _drift:
             warns.append(f"C17d 跨段站位漂移（{_n1}→{_n2}）：" + "；".join(_drift)
                          + "——相邻段未写移动的人物，画面位置与背景锚不得改变"
@@ -2293,7 +2344,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
             continue
         _restate = []
         for _ln_no, _ln in _s_seg:
-            for _c, (_cp, _ca) in _declared.items():
+            for _c, (_cp, _ca, _cf) in _declared.items():
                 for _cm in re.finditer(re.escape(_c), _ln):
                     _win = _ln[_cm.end():_cm.end() + 14]
                     _hit = next((p for p in _POS_ORDER if p in _win), "")
@@ -2307,6 +2358,88 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                 + "。段首【站位声明】是本段唯一方位权威；镜行只写位移增量（向前半步）+ 依托物"
                   "（背靠卷帘门），禁重复画面左右——双重发位会让人物「东一个西一个、突然出现在身后」"
                   "（model-adapters §5.0）。确需越轴/大幅移动，在段首【站位声明】的「位移：」行写明「起点→终点」")
+
+    # C17g/C17h 白模空间坐标声明（V9.5.21 · 3D 白模还原用）
+    # 目的：主档产出的「固定可见锚」「@PRP- 道具」若带可解析的空间坐标，3D 白模才能按
+    #   X 横向 / Y 高度 / Z 纵深把布景与道具摆回去；没写就按默认位置摆 → 换了场景白模也长一样。
+    # 判据（WARN · 宁漏勿误，只提示不阻断）：
+    #   C17g 每段「固定可见锚=」逐项里至少 1 项带方位括号（画面左/中/右、后墙、左右两侧、x=/z=、宽/高/深）
+    #   C17h 每段出现 @PRP- 道具时，段内须至少出现 1 处「挂点」
+    _WS_GEO_HINT = re.compile(r"[（(][^）)]*(?:画面|后墙|前墙|左墙|右墙|两侧|正中|中央|桌面|案面|地面|[xz]\s*[=＝]|宽\s*\d|高\s*\d|深\s*\d)[^）)]*[）)]")
+    for (_nm_seg, _b_seg, _l_seg, _blk_seg, _p_seg, _s_seg, _d_seg) in seg_zw:
+        _ws_text = "\n".join(_l_seg)
+        _ws_am = re.search(r"固定可见锚\s*[=＝:：]\s*([^|｜\n。]+)", _ws_text)
+        if _ws_am:
+            _ws_items = [x for x in re.split(r"[、，,；;]+", _ws_am.group(1)) if x.strip()]
+            if _ws_items and not any(_WS_GEO_HINT.search(x) for x in _ws_items):
+                warns.append(
+                    f"C17g [{_nm_seg}] 白模空间声明缺失：固定可见锚未标方位坐标——3D 白模只能按默认位置摆布景，"
+                    "换了场景也长一样。写法：`固定可见锚=紫檀供案（画面中·中，宽1.15深0.80高0.80）、"
+                    "六扇格扇门（后墙）、四根朱漆廊柱（左右两侧）`（V9.5.21 · model-adapters §5.0 / "
+                    "cross-segment-spatial-handoff.md 写法第 5 条）")
+        _ws_props = re.findall(r"@PRP-[^\s（(）；;，,|｜）]+", _ws_text)
+        if _ws_props and "挂点" not in _ws_text:
+            warns.append(
+                f"C17h [{_nm_seg}] 道具挂点未声明：本段有 @PRP- 道具但未写挂点——3D 白模只能按默认放案面，"
+                "不知道道具在案面/地面/手里。写法：`@PRP-天青玉佩（参考图5，挂点：供案台面·画面中）` / "
+                "`挂点：地面·画面右后` / `挂点：手持：@沈清辞`（V9.5.21）")
+
+    # C17i 站位具名人物未绑可 @ 资产（CHR 角色 / GRP 群像）（V9.5.21 · fix7 修订 · 2026-12-28 用户实测裁定）
+    # 病根：段1【站位声明】具名 7 人（沈清辞/陆砚/柳氏/沈尚书/差役甲/差役乙/宾客），
+    #   但【核心人物】只列 3 个 @CHR-01..03 —— 站位里另外 4 人没有资产编号、没有参考图，
+    #   投喂时**根本无从 @ 其资产**（用户原话：「站位那儿有好几个人，核心人物只有 3 个人，
+    #   那这样我艾特资产我怎么去艾特呢？」）。模型对这 4 人只能凭文字自由生成 → 跨镜换脸、
+    #   服装漂移，且站位里那套「@差役甲（画面中后 · 架住沈尚书）」的精细摆位等于白写。
+    # ★fix7 修订：场景里有多少人，就要给多少可 @ 的资产位——该是背景板/群演的，走 **GRP 群像资产**
+    #   （`@差役（@GRP-01，参考图8，群像：…）` 进【核心人物】，站位写 `@差役甲（@GRP-01 · 画面中后 · …）`），
+    #   不再是「把群演改成不具名密度句」了事。只有「无固定形象、无个体动作的纯远景路人」才走密度句。
+    # 判据（WARN）：逐段取【站位声明】里 `@名（…）` 的具名人物，凡既不带内联 `@CHR-`/`@GRP-`、
+    #   名字也不在全文任何 `@CHR-xx 名`/`@GRP-xx 名` 绑定、也不在本段【核心人物】带图号/资产标记条目里的 → WARN 点名人名。
+    # 修法三选一（规则权威：sd-feed-engine/references/asset-mapping-and-rules.md 红线 12）：
+    #   ① 有戏份/跨段的具名角色（如沈尚书）→ 补 CHR 资产（四格板）并写进【核心人物】+ 站位带 @CHR 标；
+    #   ② 群演/背景板/固定群体（差役/宾客/管家/围观者）→ 补 GRP 群像资产（图册第四族，群像参考图 3 格），
+    #      进【核心人物】写 `@差役（@GRP-01，参考图8，群像：大理寺差役×2，无台词）`，站位写 `@差役甲（@GRP-01 · …）`；
+    #   ③ 纯远景路人（无固定形象、无个体动作）→ 不写 @ 条目，改不具名密度句（`群演：…`）。
+    _chr_bound_names = set()
+    for _m_ci in re.finditer(r"@(?:CHR|GRP)[-_][0-9A-Za-z]*[\s|｜·]*([\u4e00-\u9fffA-Za-z_]{1,8})", text):
+        _chr_bound_names.add(_m_ci.group(1))
+    for (_nm_seg, _b_seg, _l_seg, _blk_seg, _p_seg, _s_seg, _d_seg) in seg_zw:
+        if not _blk_seg:
+            continue
+        # 本段【核心人物】里**带图号/资产标记**的条目 → 也算已绑资产（M1 编号占位模式的
+        #   `@名（参考图N，声线锁：…）` 与群像 `@差役（@GRP-01，参考图8，…）` 两种写法都必须认账）
+        _core_bound = set(_chr_bound_names)
+        _core_m = re.search(r"【核心人物】([^\n【]*)", "\n".join(_l_seg))
+        if _core_m:
+            for _chunk in re.split(r"[；;｜|]", _core_m.group(1)):
+                if not re.search(r"@CHR|@GRP|参考图\s*\d|图\s*\d|@//chr|@//grp", _chunk):
+                    continue
+                _nm_m = re.search(r"@(?!CHR|SCN|PRP|ITM|GRP)([^\s@（(，,；;）]+)", _chunk)
+                if _nm_m:
+                    _core_bound.add(_nm_m.group(1))
+                if re.search(r"@(?:CHR|GRP)", _chunk):
+                    _cn_m = re.search(r"@(?:CHR|GRP)[-_][^\s（(；;，,）]*\s*([\u4e00-\u9fffA-Za-z_]{1,8})", _chunk)
+                    if _cn_m:
+                        _core_bound.add(_cn_m.group(1))
+        _unbound = []
+        for _m_ci in _ZW_FIELD_RE.finditer(_blk_seg):
+            _ci_nm, _ci_inner = _m_ci.group(1), _m_ci.group(2)
+            if re.search(r"@(?:CHR|GRP)|@//(?:chr|grp)", _ci_inner):
+                continue
+            if _ci_nm in _core_bound:
+                continue
+            _unbound.append(_ci_nm)
+        if _unbound:
+            warns.append(
+                f"C17i [{_nm_seg}] 站位具名人物未绑可 @ 资产（CHR/GRP）："
+                + "、".join("@" + _u for _u in _unbound)
+                + " 在【核心人物】与任何 @CHR/@GRP 资产里都找不到 → 投喂时无从 @ 其资产，"
+                  "模型只能凭文字自由生成、跨镜必换脸。修法三选一："
+                  "① 有戏份/跨段的具名角色补 CHR 四格板资产（【核心人物】+ 站位带 @CHR 标）；"
+                  "② 群演/背景板补 GRP 群像资产（图册第四族，群像参考图 3 格；"
+                  "【核心人物】写 `@差役（@GRP-01，参考图8，群像：…）`，站位写 `@差役甲（@GRP-01 · 画面中后 · …）`）；"
+                  "③ 纯远景路人（无固定形象、无个体动作）才写不具名密度句（`群演：…`），不写 @ 条目。"
+                  "规则：asset-mapping-and-rules.md 红线 12 / cross-segment-spatial-handoff.md 写法第 6 条")
 
     # C18o 时段光影基准在段（2026-10-15 · model-adapters §5.0.5b · 治"AI 光不知从哪打"）
     # 病根：七段式原本镜行无光影位 → AI 光路随机、画面发灰。§5.0.5b 要求【场景资产】立时段光影基准、
@@ -2343,9 +2476,9 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
             return {}
         _out = {}
         for _ln in _m.group(1).splitlines():
-            _pm = re.search(r"@(?:(?:CHR|SCN|PRP|ITM|PROP|ENV|OBJ)-)?([^\s@（）()【】，、；;：:]+)", _ln)
-            if _pm:
-                _out[_pm.group(1)] = ("（在场）" in _ln or "(在场)" in _ln)
+            for _chunk in re.split(r"[｜|；;]", _ln):
+                for _pm in ZW_PERSON_RE.finditer(_chunk):
+                    _out[_pm.group(1)] = ("（在场）" in _chunk or "(在场)" in _chunk)
         return _out
 
     for (_n1, _b1, _l1, _blk1, _p1, _s1, _d1), (_n2, _b2, _l2, _blk2, _p2, _s2, _d2) \
@@ -2725,7 +2858,8 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         # 末镜是否写了"明确落档"的收束动作（后拉/拉远/推近…至 {景别}）；2.0 无首尾帧模式且未做落档收束时不强锁同景别
         # ★审计补丁P1 修：D锁②「切景别 + 换机位硬切」模式下，段缝景别差是**设计要求**而不是跳针，
         #   此时 C18m 的「尾帧咬合」前提不成立（不截尾帧、不留收势窗）。
-        if any(w in _tail_line for w in ("硬切", "切景别", "换机位")):
+        _seam_hdr = " ".join(ln for ln in (_l1 + _l2) if "【段缝衔接】" in ln)
+        if any(w in _tail_line for w in ("硬切", "切景别", "换机位")) or any(w in _seam_hdr for w in ("硬切", "切景别", "换机位")):
             continue
         _settled = bool(_c18m_move_end.search(_tail_line))
         if not _settled and model == "2.0":
@@ -3185,6 +3319,96 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                 f"C20l 第{ln_i}行 单镜快慢时间悖论：同一短镜头内既要「撞击爆开」又要「烟尘缓缓落定 / 收剑归鞘 / 缓缓熄灭」——"
                 "2~3秒内无法同时演完剧烈爆炸与慢速收招落定，模型会把爆炸与收剑糊在同一帧！请拆分为两个镜头，或将本镜收束在爆炸余波与持剑站定！"
             )
+        # C20n 景别×机位×运镜×焦段摄影物理联动冲突（与工作台 V9.5.21 PV3D_COMPAT 同源）
+        _hdr_c20n = re.split(r'[，,。；;“「"]', l, maxsplit=1)[0]
+        _sz_m = re.search(r'(大远景|远景|大全景|中全景|全景|中近景|中景|近景|大特写|特写)', _hdr_c20n)
+        _ang_m = re.search(r'(过左肩|过右肩|反打|双人正面|正面居中|顶拍|上帝视角|垂直俯拍|第一人称POV|第一人称|主观视角|POV|低机位贴地|低机位|贴地仰拍|背影视角|背后跟拍|平视)', _hdr_c20n, re.I)
+        _mov_m = re.search(r'(360[度°]?环绕|全景环绕|180[度°]?环绕|弧形半环绕|半环绕|弧形环绕|希区柯克变焦|推拉变焦|高空俯冲|俯冲|大摇臂拉升|大摇臂|甩镜)', _hdr_c20n)
+        _foc_m = re.search(r'(\d{2,3})\s*mm', _hdr_c20n, re.I)
+        _sz_v = _sz_m.group(1) if _sz_m else ''
+        _ang_v = _ang_m.group(1) if _ang_m else ''
+        _mov_v = _mov_m.group(1) if _mov_m else ''
+        _c20n_hits = []
+        if re.search(r'高空俯冲|俯冲', _mov_v) and _sz_v in ('中景', '中近景', '近景', '特写', '大特写'):
+            _c20n_hits.append(f'「{_sz_v}+{_mov_v}」高空俯冲须从全景/大远景起幅')
+        if re.search(r'高空俯冲|俯冲', _mov_v) and re.search(r'第一人称|POV|低机位|贴地|过左肩|过右肩|双人正面', _ang_v, re.I):
+            _c20n_hits.append(f'「{_ang_v}+{_mov_v}」机位与高空俯冲物理冲突')
+        if re.search(r'大摇臂', _mov_v) and _sz_v in ('特写', '大特写'):
+            _c20n_hits.append(f'「{_sz_v}+{_mov_v}」大摇臂拉升不宜特写起幅')
+        if re.search(r'双人正面|正面居中', _ang_v) and _sz_v in ('近景', '特写', '大特写'):
+            _c20n_hits.append(f'「{_sz_v}+{_ang_v}」近/特写无法容纳双人正面同框')
+        if re.search(r'第一人称|主观视角|POV', _ang_v, re.I) and re.search(r'环绕|俯冲|大摇臂|希区柯克', _mov_v):
+            _c20n_hits.append(f'「{_ang_v}+{_mov_v}」POV不可配脱离人眼的环绕/俯冲/摇臂/希区柯克')
+        if re.search(r'顶拍|上帝视角|垂直俯拍', _ang_v) and _sz_v in ('特写', '大特写'):
+            _c20n_hits.append(f'「{_sz_v}+{_ang_v}」顶拍人物戏不宜特写/大特写')
+        if _foc_m and _sz_v:
+            _f_mm = int(_foc_m.group(1))
+            if _sz_v in ('大远景', '远景', '大全景', '全景') and _f_mm >= 85:
+                _c20n_hits.append(f'「{_sz_v}+{_f_mm}mm」全景/远景与长焦85mm+矛盾')
+            elif _sz_v == '大特写' and _f_mm <= 24:
+                _c20n_hits.append(f'「{_sz_v}+{_f_mm}mm」大特写与超广角24mm矛盾')
+        if _c20n_hits:
+            warns.append(
+                f"C20n 第{ln_i}行 景别×机位×运镜×焦段物理联动冲突：{'；'.join(_c20n_hits)}——"
+                f"请按摄影物理联动修正景别/机位/焦段，或在工作台3D白模点「一键修正合理搭配」。"
+            )
+
+        # C20p 单镜3人过肩（OTS）几何死局（V9.5.25 实拍拉片：3人挤进单镜过肩必触发 180° 越轴、左右瞬移与背景错乱，2.0尤甚）
+        if re.search(r"过肩|OTS", l, re.I):
+            # [V9.5.25-fix] 只统计【站位声明】里真实存在的角色名，避免把「@沈知微微怔耳尖泛红」「@萧景珩肩部拍向」等
+            # 动作短语切出的 2~8 字伪人名算成第 3 个角色（原正则误报 1v1 过肩为 3~5 人硬阻断）
+            _known = set()
+            for _sg in seg_zw:
+                _known.update(_sg[4] or [])
+            if _known:
+                _ots_chars = [p for p in sorted(_known, key=len, reverse=True) if p and p in pic]
+            else:
+                _ots_chars = []
+                for _cm in re.finditer(r"@([\u4e00-\u9fffA-Za-z0-9_]{2,8})", pic):
+                    _nm = _cm.group(1)
+                    if not re.match(r"^(?:图|图片|视频|音频|CHR|SCN|PRP|GRP|ITM|PROP)", _nm, re.I):
+                        if _nm not in _ots_chars:
+                            _ots_chars.append(_nm)
+            if len(_ots_chars) >= 3:
+                warns.append(
+                    f"C20p 第{ln_i}行 单镜3人过肩几何死局：过肩镜头内同时点名 {len(_ots_chars)} 个角色（{'、'.join(_ots_chars[:4])}）——"
+                    "实拍必触发180°越轴、人物左右瞬移与室内背景崩坏！过肩只允许1v1双人（1前景肩背+1正脸主体），三人对峙请改室内同侧中近景双/三人平拍。"
+                )
+
+        # C20q Seedance 2.0 单镜多段复合绕行位移过载（V9.5.25 实拍拉片：2.0在≤6秒单镜内无法完成推门+绕桌+护人+转身骂人）
+        if model == "2.0":
+            _tm_q = re.match(r"\s*(\d{2}):(\d{2})-(\d{2}):(\d{2})", l)
+            _dur_q = ((int(_tm_q.group(3))*60 + int(_tm_q.group(4))) - (int(_tm_q.group(1))*60 + int(_tm_q.group(2)))) if _tm_q else 5
+            if _dur_q <= 6:
+                _has_enter = bool(re.search(r"推门|破门|踹门|冲入|跨入|闯入|入画", pic))
+                _has_detour = bool(re.search(r"绕过|绕行|绕到|绕至", pic))
+                _has_protect = bool(re.search(r"护在身后|挡在身前|逼近|转身", pic))
+                if (_has_enter and _has_detour) or (_has_detour and _has_protect):
+                    warns.append(
+                        f"C20q 第{ln_i}行 [2.0防迷路护栏] 单镜({_dur_q}s)复合绕行过载：同时包含「入画/绕过家具/护人逼近」多段折线位移——"
+                        "Seedance 2.0 跨步空间记忆弱于 2.5，易迷路并对错人说话！请拆为两镜，或简化为单一直线落位并写死停步后的画面左右朝向。"
+                    )
+
+        # C20r 全景/远景拍小道具精细动作失明（V9.5.25 实拍拉片：全景里香囊/玉佩/鱼符等小道具必被吃掉）
+        if _sz_v in ("大远景", "远景", "大全景", "全景"):
+            _tiny_prop = re.search(r"香囊|玉佩|鱼符|信笺|纸条|戒指|药瓶|发簪|耳坠|手帕|帕子|令牌|印章|花粉|银针", pic)
+            _prop_act = re.search(r"拍在|拍落|捏起|拿起|塞进|递出|递给|显形|攥紧|掏出|亮出|展开", pic)
+            if _tiny_prop and _prop_act:
+                warns.append(
+                    f"C20r 第{ln_i}行 全景拍小道具动作失明：景别为「{_sz_v}」却要求拍摄小道具「{_tiny_prop.group(0)}」的精细动作「{_prop_act.group(0)}」——"
+                    "视频模型在全景中会直接吞掉小道具！请将景别拉近至「中景」或「中近景」。"
+                )
+
+        # C20s Seedance 2.0 内外双景段切近景/过肩缺室内背景锚（防模型把「窗外雪夜」画成整镜室外背景）
+        if model == "2.0" and _sz_v in ("中近景", "近景") and re.search(r"过肩|反打|逼视|对峙", l):
+            _has_dual_bg = bool(re.search(r"室内", text) and re.search(r"窗外(?:雪|雨|风雪|庭院|夜)|雪夜|雪气", text))
+            _has_indoor_anchor = bool(re.search(r"室内|屏风|后墙|宫灯|暖阁|长案|木柱|烛火|房内|堂内", pic))
+            if _has_dual_bg and not _has_indoor_anchor:
+                warns.append(
+                    f"C20s 第{ln_i}行 [2.0防室内变室外穿帮] 内外双景段切{_sz_v}未复锚室内背景——"
+                    "Seedance 2.0 切镜不继承上一镜墙面，易把段首「窗外雪夜」画成室外背景！请在本镜显式写明「背景为室内屏风/暖金宫灯」等室内固定锚。"
+                )
+
         # C20m 镜行摄影机理论废话污染（实测：往镜行塞「焦平面全程死锁面部无漂移 / 毫米级构图补偿 / 呼吸式微动 / 画面线条笔直构图平整」会稀释动作权重并诱发怪异晃动）
         _cam_fluff = re.findall(r"焦平面全程死锁|毫米级构图补偿|呼吸式微动|画面线条笔直构图平整|柔和色块与微光", pic)
         if _cam_fluff:
@@ -3635,7 +3859,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
                      " 未绑定身后/侧后背景物——每名主要人物须绑定身后最可辨识的背景物"
                      "（墙/门/窗/树/柱/家具），跨段不得变位/消失/增生/改比例"
                      "（segment-splicing.md §二 背景锚点锁）")
-    # C1b-BLK-COPY 跨段站位照抄（V9.0.0 堵漏 · FAIL）：相邻两段【站位声明】一字不差（复制粘贴未更新段首状态）
+    # C1b-BLK-COPY 跨段站位照抄（V9.5.21 堵漏 · FAIL）：相邻两段【站位声明】一字不差（复制粘贴未更新段首状态）
     if len(seg_zw) >= 2 and not globals().get("_BY_SEG"):
         _c17g_pairs = []
         for _idx in range(1, len(seg_zw)):
@@ -3646,7 +3870,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
         if _c17g_pairs:
             issues.append(f"C1b-BLK-COPY 跨段站位照抄：{', '.join(_c17g_pairs)} 相邻两段【站位声明】一字不差——"
                          "禁止直接复制粘贴上段站位，必须按上段末态更新本段段首实际站位、朝向与手头事务，否则下段开场人物会瞬移倒带")
-    # C1b-FORBID-EMPTY 【强制禁止项】留空拦截（V9.0.0 堵漏 · FAIL）
+    # C1b-FORBID-EMPTY 【强制禁止项】留空拦截（V9.5.21 堵漏 · FAIL）
     _c12d_empty = []
     if seg_zw:
         for (_n, _b, _lines, _blk, _ppl, _shots, _dlgs) in seg_zw:
@@ -3891,7 +4115,7 @@ def validate(text, model="2.5", mode="new", combat="auto", c23="auto",
             warns.append(f"STATE 台账对账异常：{_e}")
 
     # 实测节奏与防定格三门禁：2.5 慢动作过载 / 2.0 竖屏15s黄金6镜 / C86 连续定格链
-    # V9.0.0 实测防字幕与槽位落位校验（C19a / C7-STYLEPOS / C7-PERFPOS）
+    # V9.5.21 实测防字幕与槽位落位校验（C19a / C7-STYLEPOS / C7-PERFPOS）
     _before_ban = text.split("【强制禁止项】")[0] if "【强制禁止项】" in text else text
     _early_neg_hits = re.findall(r"无文字水印|无文字|无水印|无字幕|无乱码|针对性禁项[:：]|严禁[^，。；\n]{2,12}", _before_ban)
     if _early_neg_hits:
@@ -4561,6 +4785,54 @@ def _self_test():
     if any(x.startswith("C18o") for x in _w18o2):
         print("FAIL self-test: 补了时段光影不应报 C18o", _w18o2); ok = 0
 
+    # 56e) C17i 站位具名人物未绑 CHR 资产（2026-12-28 用户实测裁定）
+    #   正例：站位里 @丙 无 CHR 绑定 → 报 C17i；负例：@丙 绑到 @CHR-03 丙 或改为不具名密度句 → 不报
+    _c17i_body = (
+        "【画幅风格】16:9 横屏, 电影级质感 (aspect_ratio=16:9)\n"
+        "【场景资产】@SCN-厅堂（外观以场景参考图锁定）；时段光影：暖黄顶光 · 柔光质 · 暗部冷蓝补色\n"
+        "【核心人物】@CHR-01 甲（参考图1）；@CHR-02 乙（参考图2）\n"
+        "【站位声明】@甲（@CHR-01 · 画面左 · 朝右 · 立 · 手头事务：端茶）；"
+        "@乙（@CHR-02 · 画面右 · 朝左 · 立 · 手头事务：翻书）；"
+        "@丙（画面中 · 朝前 · 立 · 手头事务：端盘）；群演：两名差役立于门侧。\n"
+        "【时间轴分镜】\n"
+        "00:00-00:04 [镜头1] 中景 · 平视 · 固定。@甲 端着茶站定，@乙 翻书，@丙 端盘走过。声音：无。台词：无。\n"
+        "【音效】环境音\n【强制禁止项】画面：禁字幕、禁水印；音频：禁背景音乐、禁旁白\n")
+    _, _w17i, _ = validate(_c17i_body, "2.5", "new")
+    if not any(x.startswith("C17i") and "丙" in x for x in _w17i):
+        print("FAIL self-test: 站位具名 @丙 无 CHR 资产应报 C17i", _w17i); ok = 0
+    _c17i_ok = _c17i_body.replace(
+        "@丙（画面中 · 朝前 · 立 · 手头事务：端盘）",
+        "@丙（@CHR-03 · 画面中 · 朝前 · 立 · 手头事务：端盘）")
+    _, _w17i_ok, _ = validate(_c17i_ok, "2.5", "new")
+    if any(x.startswith("C17i") for x in _w17i_ok):
+        print("FAIL self-test: 站位 @丙 已绑 @CHR-03 不应报 C17i", _w17i_ok); ok = 0
+    # 龙套改为不具名密度句后（去掉 @ 条目）也不应报 C17i（仅限纯远景路人）
+    _c17i_crowd = _c17i_body.replace(
+        "@丙（画面中 · 朝前 · 立 · 手头事务：端盘）；群演：两名差役立于门侧。",
+        "群演：丙端着托盘自中景穿过，两名差役立于门侧。")
+    _, _w17i_crowd, _ = validate(_c17i_crowd, "2.5", "new")
+    if any(x.startswith("C17i") for x in _w17i_crowd):
+        print("FAIL self-test: 龙套改写为不具名密度句不应报 C17i", _w17i_crowd); ok = 0
+    # 群演/背景板走 GRP 群像资产（fix7 · 2026-12-28）：@丙 绑 @GRP-01 内联 → 不报
+    _c17i_grp = _c17i_body.replace(
+        "【核心人物】@CHR-01 甲（参考图1）；@CHR-02 乙（参考图2）",
+        "【核心人物】@CHR-01 甲（参考图1）；@CHR-02 乙（参考图2）；"
+        "@丙（@GRP-01，参考图5，群像：端盘仆从×1，无台词）"
+    ).replace(
+        "@丙（画面中 · 朝前 · 立 · 手头事务：端盘）",
+        "@丙（@GRP-01 · 画面中 · 朝前 · 立 · 手头事务：端盘）")
+    _, _w17i_grp, _ = validate(_c17i_grp, "2.5", "new")
+    if any(x.startswith("C17i") for x in _w17i_grp):
+        print("FAIL self-test: 站位 @丙 绑 @GRP-01 群像资产不应报 C17i", _w17i_grp); ok = 0
+    # 站位漏写内联 @GRP，但名字已进【核心人物】带参考图号的群像条目 → 同样认账、不报
+    _c17i_grp2 = _c17i_body.replace(
+        "【核心人物】@CHR-01 甲（参考图1）；@CHR-02 乙（参考图2）",
+        "【核心人物】@CHR-01 甲（参考图1）；@CHR-02 乙（参考图2）；"
+        "@丙（@GRP-01，参考图5，群像：端盘仆从×1，无台词）")
+    _, _w17i_grp2, _ = validate(_c17i_grp2, "2.5", "new")
+    if any(x.startswith("C17i") for x in _w17i_grp2):
+        print("FAIL self-test: 站位 @丙 名字已进核心人物群像条目不应报 C17i", _w17i_grp2); ok = 0
+
     # ---- 融合规则补载体组（2026-10-10 并入）：C11b / C17c / C18f / C20e / C25c / C12b ----
     # 60) 违规：末镜无定格 → C11b
     _t_c11b = t_ok.replace("00:04-00:08 [镜头2] 特写 · 侧角 · 固定。指尖微颤。",
@@ -4738,6 +5010,23 @@ def _self_test():
     #      反向：定镜仍归定格族，不得被「静止/不动」拉进固定族（防污染 C18j 打戏配额）
     if _cam_families("定镜收束") != {"定格"}:
         print("FAIL self-test: 「定镜收束」被同义词补录污染（应仍为定格族）"); ok = 0
+
+    # 69i-v9525) C20p/C20q/C20r/C20s 实拍防翻车四铁律回归测试（2.0 vs 2.5）
+    _t_v25_bad = (
+        "【画幅风格】16:9 横屏，北宋室内实拍，窗外雪夜冷光与室内暖金烛火对冲。\n"
+        "【场景资产】@SCN-001（参考图5）\n"
+        "【核心人物】@沈知微（@CHR-001，参考图1）；@萧景珩（@CHR-002，参考图2）；@柳如烟（@CHR-003，参考图3）\n"
+        "【站位声明】@沈知微（画面左前）；@柳如烟（画面右）；@萧景珩（画面右后）\n"
+        "【时间轴分镜】\n"
+        "00:00-00:04 [镜头1] 全景 · 35mm · 平视 · 缓推。@柳如烟将香囊拍在案上。台词：【柳如烟（尖利）：“跪下！”】\n"
+        "00:04-00:09 [镜头2] 中景 · 50mm · 平视 · 跟拍。@萧景珩破门冲入绕过长案走到左前护在身后。台词：【萧景珩（冷冽）：“住手！”】\n"
+        "00:09-00:15 [镜头3] 中近景 · 50mm · 过肩 · 固定。越过@沈知微肩部拍向@萧景珩逼视@柳如烟。台词：【萧景珩（冷笑）：“装糊涂？”】\n"
+        "【强制禁止项】禁字幕，禁水印\n"
+    )
+    _, _w20_bad, _ = validate(_t_v25_bad, "2.0", "new")
+    for _code_chk in ("C20p", "C20q", "C20r", "C20s"):
+        if not any(_code_chk in x for x in _w20_bad):
+            print(f"FAIL self-test: {_code_chk} 未命中", _w20_bad); ok = 0
 
     # 69j) ★P9（2026-10-24 全流程自检发现）：C20m 与 C33 的分工必须成立——
     #      焦段写**镜行头**是 C33 的要求，不得被 C20m 当「摄影机废话」误杀；
@@ -6073,6 +6362,10 @@ def finalize_checks(text, issues, warns, *, delivery=None, contract=False,
         _pfx40 = f"[{_lbl40}] " if _lbl40 else ""
         _c40_st_total, _c40_st_biz = 0, 0
         for _blk40 in re.findall(r"【站位声明】[：:]?(.*?)(?=\n【|\n```|$)", _body40, re.S):
+            # ★V9.5.21：站位声明行尾可挂 `机位侧=… | 固定可见锚=铁艺双开门（后墙）、…`
+            #   ——锚点里的 `物件（方位）` 与人物 `@名（位置…）` 同形，必须先切掉再点人，
+            #   否则每段会凭空多出 3 个「摆位人物」，C40c/C40d 必误报。
+            _blk40 = re.split(r"(?:机位侧|固定可见锚)\s*=", _blk40, maxsplit=1)[0]
             for _m40 in re.finditer(r"@?([^\s，。；、（）()【】]{1,6})\s*[（(]", _blk40):
                 _c40_st_total += 1
                 _tail40 = _blk40[_m40.end():]
@@ -6240,7 +6533,7 @@ def finalize_checks(text, issues, warns, *, delivery=None, contract=False,
         except Exception as exc:
             issues.append(f"C31 契约检查失败（fail closed）：{type(exc).__name__}: {exc}")
     FATAL_WARN_PREFIXES = (
-        "C2d", "C20c", "C20f", "C20g", "C20h", "C20i", "C20j", "C20k", "C20l", "C20m",
+        "C2d", "C20c", "C20f", "C20g", "C20h", "C20i", "C20j", "C20k", "C20l", "C20m", "C20n", "C20p",
         "C25d", "C25e", "C26e", "C26f", "C26g",
         "C30a", "C30b", "C30e", "C30f", "C30g", "C30i", "C30j", "C30k", "C30l",
     )

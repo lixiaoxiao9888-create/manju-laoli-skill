@@ -121,7 +121,7 @@ import py_compile
 import subprocess
 import warnings
 
-VERSION = "9.0.0"
+VERSION = "9.5.25"
 EXPECTED_REFS = 55   # 递归计数（40 份顶层规则库 + style-bible 8 份）。⚠️ 注意：SKILL.md 对外统一声明「49 份规则库」（递归口径）。2026-10-22 新增 blooper-prevention-playbook.md（成片穿帮防治军规）后由 50 升至 51；2026-10-24 新增 crowd-behavior-direction.md 升到 52；2026-11-03 P13 剥离 H3 支线（h3-adapter.md 独立成包）回落至 51。
 SUB_SKILLS = [
     "sd-decision-engine", "sd-recon-engine", "sd-script-engine",
@@ -760,7 +760,7 @@ _combat_guard = read(os.path.join(PKG, "sd-combat-engine", "references",
 #   ② 块内集合 == 脚本出现的全部子码集合（双向 · 防「脚本有、清单无」）
 #   ③ 块内集合 == 手册全文出现的子码集合（双向 · 防「登记了却没进清单」与幽灵码）
 # 改名/加码时只需同步这**一个块**，其余计数落点全部引用本常量。
-SUBCODE_TOTAL = 104
+SUBCODE_TOTAL = 112
 _SUB_PAT = re.compile(r"\bC\d{1,2}[a-z]\d?\b")
 _reg_blk = re.search(r"SUBCODE-Registry:START.*?-->(.*?)<!--\s*SUBCODE-Registry:END",
                      _mcm, re.S)
@@ -1755,7 +1755,7 @@ check("㊻ 互锁⑥：P4 动笔前必查表已挂第 28 项（段缝景别承�
 check("㊻ 互锁⑧：C7c 站位人物账解析元检查三处互锁（脚本实现 + 手册登记 + 自检用例）",
       "_zw_people_loose" in _vp_txt and "C7c" in _vp_txt and "C7c" in _mcm
       and "站位声明漏 @ 应报 C7c" in _vp_txt and f"{SUBCODE_TOTAL} 个子码" in _mcm)
-check("㊻ 互锁⑦：末帧「末 0.5s 稳停定格 + 前置 0.5s 收束窗」已统一为 V9.0.0 口径",
+check("㊻ 互锁⑦：末帧「末 0.5s 稳停定格 + 前置 0.5s 收束窗」已统一为 V9.5.25 口径",
       "末 0.5s 稳停定格" in _seg_spl
       and "尾帧稳定区（= 段缝景别收束窗）" not in _seg_spl
       and "尾帧截图即下段首帧参考图" in _seg_spl)
@@ -2441,9 +2441,9 @@ check("◓24 火山方舟官方（Seedance 2.0/2.5）与 GitHub 五大深水区�
       and "前删 6 帧 + 后删 1 帧" in read(os.path.join(BASE, "references", "segment-splicing.md")))
 
 # ================================================================
-# [E*36] 影调美术卡（24 张 · 6 大赛道 × 4 细分）三方对账域（V9.0.0 纯视觉提纯版）
+# [E*36] 影调美术卡（24 张 · 6 大赛道 × 4 细分）三方对账域（V9.5.25 纯视觉提纯版）
 # ================================================================
-section("[E*36] 影调美术卡三方对账域（24 张纯视觉卡 / 零运镜零帧率污染 · V9.0.0）")
+section("[E*36] 影调美术卡三方对账域（24 张纯视觉卡 / 零运镜零帧率污染 · V9.5.25）")
 
 _sb = os.path.join(BASE, "references", "style-bible")
 _cat = read(os.path.join(_sb, "director-style-catalog-74.md"))

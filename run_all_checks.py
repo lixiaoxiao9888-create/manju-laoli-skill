@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""漫剧老李 AIGC 全流程 Skill (V9.0.0) 根目录统一自检入口
+"""漫剧老李 AIGC 全流程 Skill (V9.5.21) 根目录统一自检入口
 
 用法:
     python run_all_checks.py
